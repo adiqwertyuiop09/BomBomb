@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://gh78ekmmxmsj"]
+
+[ext_resource type="Script" uid="uid://d22irpi25qtft" path="res://scripts/pickup.gd" id="1_mrsht"]
+[ext_resource type="Texture2D" uid="uid://c72uwau8f5nx7" path="res://assets/sprites/pickup_coin.png" id="2_kyjqt"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_yoejb"]
+size = Vector2(28, 28)
+
+[node name="Pickup" type="Area2D" unique_id=241386967 groups=["pickups"]]
+z_index = 1
+collision_layer = 0
+monitorable = false
+script = ExtResource("1_mrsht")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=614964153]
+texture = ExtResource("2_kyjqt")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1397336591]
+shape = SubResource("RectangleShape2D_yoejb")

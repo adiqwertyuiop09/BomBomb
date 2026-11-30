@@ -1,0 +1,25 @@
+[gd_scene format=3 uid="uid://mwwgjo3saulh"]
+
+[ext_resource type="Script" uid="uid://cm7t67n6121mc" path="res://scripts/main.gd" id="1_jyhfs"]
+[ext_resource type="PackedScene" uid="uid://ch632k8uoot0m" path="res://scenes/arena.tscn" id="2_tbgi4"]
+[ext_resource type="PackedScene" uid="uid://c2e7domgi8rpr" path="res://scenes/entities/player.tscn" id="3_tefeu"]
+[ext_resource type="PackedScene" uid="uid://qcxmpd7dgyxo" path="res://scenes/ui/hud.tscn" id="4_o6xl0"]
+
+[node name="Main" type="Node2D" unique_id=437997790]
+script = ExtResource("1_jyhfs")
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=912904417]
+z_index = -10
+offset_right = 1152.0
+offset_bottom = 648.0
+mouse_filter = 2
+color = Color(0.043137256, 0.0627451, 0.09019608, 1)
+
+[node name="Arena" parent="." unique_id=2123267350 instance=ExtResource("2_tbgi4")]
+
+[node name="Entities" type="Node2D" parent="." unique_id=1875006686]
+
+[node name="Player" parent="." unique_id=813178235 instance=ExtResource("3_tefeu")]
+position = Vector2(240, 132)
+
+[node name="HUD" parent="." unique_id=2041625178 instance=ExtResource("4_o6xl0")]

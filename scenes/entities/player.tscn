@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://c2e7domgi8rpr"]
+
+[ext_resource type="Script" uid="uid://dtaf70fy8clqv" path="res://scripts/player.gd" id="1_08t41"]
+[ext_resource type="Texture2D" uid="uid://dfdchr54n54ps" path="res://assets/sprites/survivor.png" id="2_1ie0h"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_42nxq"]
+size = Vector2(34, 34)
+
+[node name="Player" type="CharacterBody2D" unique_id=813178235 groups=["player"]]
+z_index = 2
+motion_mode = 1
+script = ExtResource("1_08t41")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=667245132]
+texture = ExtResource("2_1ie0h")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=963942194]
+shape = SubResource("RectangleShape2D_42nxq")

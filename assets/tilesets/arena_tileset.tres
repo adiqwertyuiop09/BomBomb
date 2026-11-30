@@ -1,0 +1,20 @@
+[gd_resource type="TileSet" format=3 uid="uid://ctn7sgii8jhmy"]
+
+[ext_resource type="Texture2D" uid="uid://cvmoahgl3v3rp" path="res://assets/sprites/arena_tiles.png" id="1_sq8le"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_drtye"]
+texture = ExtResource("1_sq8le")
+texture_region_size = Vector2i(48, 48)
+0:0/0 = 0
+1:0/0 = 0
+2:0/0 = 0
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -24, 24, -24, 24, 24, -24, 24)
+3:0/0 = 0
+3:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -24, 24, -24, 24, 24, -24, 24)
+4:0/0 = 0
+4:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -24, 24, -24, 24, 24, -24, 24)
+
+[resource]
+tile_size = Vector2i(48, 48)
+physics_layer_0/collision_layer = 1
+sources/0 = SubResource("TileSetAtlasSource_drtye")

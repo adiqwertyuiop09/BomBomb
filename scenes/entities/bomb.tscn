@@ -1,0 +1,28 @@
+[gd_scene format=3 uid="uid://b67btts74x6df"]
+
+[ext_resource type="Script" uid="uid://c72d1opwm451k" path="res://scripts/bomb.gd" id="1_b0vwv"]
+[ext_resource type="Texture2D" uid="uid://dh5v13iiapk3u" path="res://assets/sprites/bomb_placed.png" id="2_5hsef"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_fscv5"]
+size = Vector2(44, 44)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ei0wy"]
+size = Vector2(44, 44)
+
+[node name="Bomb" type="StaticBody2D" unique_id=549342273 groups=["bombs"]]
+z_index = 1
+collision_mask = 0
+script = ExtResource("1_b0vwv")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=54166151]
+texture = ExtResource("2_5hsef")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1977625268]
+shape = SubResource("RectangleShape2D_fscv5")
+
+[node name="PassThroughArea" type="Area2D" parent="." unique_id=992396027]
+collision_layer = 0
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PassThroughArea" unique_id=2090675958]
+shape = SubResource("RectangleShape2D_ei0wy")
