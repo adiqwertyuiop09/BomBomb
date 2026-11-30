@@ -128,6 +128,7 @@ func _on_buy_resupply() -> void:
 
 func _on_continue_pressed() -> void:
 	visible = false
+	GameState.save_run()
 	continue_pressed.emit()
 
 

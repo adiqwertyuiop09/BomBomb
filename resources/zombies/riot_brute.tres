@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ZombieData" format=3 uid="uid://dqj83ca7j3htl"]
+
+[ext_resource type="Script" uid="uid://d2s44t2md11ie" path="res://scripts/resources/zombie_data.gd" id="1_diajn"]
+[ext_resource type="Texture2D" uid="uid://fxf0t5qqbmdl" path="res://assets/sprites/zombie_brute.png" id="2_5phg7"]
+
+[resource]
+script = ExtResource("1_diajn")
+zombie_name = "Riot Brute"
+max_hp = 3
+move_speed = 55.0
+xp_reward = 70
+coin_reward = 45
+texture = ExtResource("2_5phg7")

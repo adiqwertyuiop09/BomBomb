@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ZombieData" format=3 uid="uid://bb8jahgimj4s7"]
+
+[ext_resource type="Script" uid="uid://d2s44t2md11ie" path="res://scripts/resources/zombie_data.gd" id="1_2xlv6"]
+[ext_resource type="Texture2D" uid="uid://0xxkiv1c1rx8" path="res://assets/sprites/zombie_volatile.png" id="2_bpvvu"]
+
+[resource]
+script = ExtResource("1_2xlv6")
+zombie_name = "Volatile"
+move_speed = 95.0
+xp_reward = 55
+coin_reward = 35
+chases_player = true
+explodes_on_death = true
+texture = ExtResource("2_bpvvu")

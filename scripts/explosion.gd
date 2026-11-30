@@ -16,6 +16,7 @@ const NUKE_HITBOX_SIZE := Vector2(44.0, 44.0)
 var bomb_type: int = GameState.BombType.CLASSIC
 var _is_tactical_nuke: bool = false
 var _player_immune: bool = false
+var _enemies_immune: bool = false
 var _damage_amount: int = 1
 var _elapsed: float = 0.0
 var _base_tint := Color.WHITE
@@ -41,6 +42,7 @@ func execute_blast(
 	bomb_type = bomb_type_id
 	_is_tactical_nuke = false
 	_player_immune = false
+	_enemies_immune = false
 	_damage_amount = 1
 	_base_tint = _tint_for_bomb_type(bomb_type)
 
@@ -108,12 +110,67 @@ func execute_blast(
 					fire.global_position = arena.grid_to_world(fire_cell)
 
 
+func execute_boss_shockwave(origin_cell: Vector2i, blast_range: int, arena: Arena, planted_bombs: Dictionary) -> void:
+	if arena == null:
+		return
+
+	_is_tactical_nuke = false
+	_player_immune = false
+	_enemies_immune = true
+	_damage_amount = 1
+	_base_tint = Color(1.32, 0.45, 1.38, 1.0)
+
+	global_position = arena.grid_to_world(origin_cell)
+	_add_flame_segment(Vector2.ZERO, TEX_CENTER, 0.0, true, HITBOX_SIZE)
+
+	var dirs: Array[Dictionary] = [
+		{"vec": Vector2i.RIGHT, "rot": 0.0},
+		{"vec": Vector2i.DOWN, "rot": PI * 0.5},
+		{"vec": Vector2i.LEFT, "rot": PI},
+		{"vec": Vector2i.UP, "rot": -PI * 0.5},
+	]
+
+	var range_clamped: int = maxi(1, blast_range)
+	for entry in dirs:
+		var dir: Vector2i = entry["vec"]
+		var rot: float = float(entry["rot"])
+
+		for step in range(1, range_clamped + 1):
+			var cell: Vector2i = origin_cell + dir * step
+			if not arena.is_cell_in_bounds(cell) or arena.is_cell_indestructible(cell):
+				break
+
+			var local_offset := Vector2(
+				float(dir.x * step * Arena.TILE_SIZE),
+				float(dir.y * step * Arena.TILE_SIZE)
+			)
+
+			if arena.is_cell_destructible(cell):
+				arena.destroy_brick_at(cell)
+				_add_flame_segment(local_offset, TEX_END, rot, false, HITBOX_SIZE)
+				break
+
+			if planted_bombs.has(cell):
+				var other_bomb := planted_bombs[cell] as Bomb
+				if other_bomb != null and is_instance_valid(other_bomb):
+					other_bomb.trigger_chain_detonation()
+
+			var next_cell: Vector2i = cell + dir
+			var is_tip: bool = (
+				step == range_clamped
+				or not arena.is_cell_in_bounds(next_cell)
+				or arena.is_cell_indestructible(next_cell)
+			)
+			_add_flame_segment(local_offset, TEX_END if is_tip else TEX_BEAM, rot, true, HITBOX_SIZE)
+
+
 func execute_tactical_nuke(origin_cell: Vector2i, arena: Arena, planted_bombs: Dictionary) -> void:
 	if arena == null:
 		return
 
 	_is_tactical_nuke = true
 	_player_immune = true
+	_enemies_immune = false
 	_damage_amount = 3
 	duration = 0.55
 	active_damage_duration = 0.38
@@ -209,9 +266,24 @@ func _damage_body_if_applicable(body: Node2D) -> void:
 		return
 	if _player_immune and body.is_in_group("player"):
 		return
+	if _enemies_immune and (body.is_in_group("zombies") or body.is_in_group("bosses")):
+		return
+
+	var is_frost_blast: bool = (bomb_type == GameState.BombType.FROST and not _is_tactical_nuke and not _enemies_immune)
+
+	if body is Boss:
+		var boss := body as Boss
+		if is_frost_blast:
+			boss.apply_freeze(Boss.BOSS_FREEZE_MAX)
+		if _is_tactical_nuke:
+			GameState.suppress_ultimate_gain = true
+		boss.take_damage(_damage_amount, is_frost_blast)
+		if _is_tactical_nuke:
+			GameState.suppress_ultimate_gain = false
+		return
+
 	if body is Zombie:
 		var z := body as Zombie
-		var is_frost_blast: bool = (bomb_type == GameState.BombType.FROST and not _is_tactical_nuke)
 		if is_frost_blast:
 			z.apply_freeze(3.0)
 		if _is_tactical_nuke:
@@ -220,6 +292,7 @@ func _damage_body_if_applicable(body: Node2D) -> void:
 		if _is_tactical_nuke:
 			GameState.suppress_ultimate_gain = false
 		return
+
 	if body.has_method("take_damage"):
 		body.call("take_damage", _damage_amount)
 

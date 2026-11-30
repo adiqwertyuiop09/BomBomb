@@ -1,0 +1,30 @@
+[gd_scene format=3 uid="uid://dpfuynovdha8e"]
+
+[ext_resource type="Script" uid="uid://dulkgm52mkqwn" path="res://scripts/boss.gd" id="1_mdhvr"]
+[ext_resource type="Texture2D" uid="uid://bwxleoahsu6en" path="res://assets/sprites/boss_juggernaut.png" id="2_ac02r"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_g24gc"]
+size = Vector2(36, 36)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_4agdh"]
+size = Vector2(36, 36)
+
+[node name="Boss" type="CharacterBody2D" unique_id=301483256 groups=["bosses", "zombies"]]
+z_index = 2
+collision_layer = 4
+motion_mode = 1
+script = ExtResource("1_mdhvr")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1812658447]
+texture = ExtResource("2_ac02r")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=896613487]
+shape = SubResource("RectangleShape2D_g24gc")
+
+[node name="ContactHitbox" type="Area2D" parent="." unique_id=1854339113]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactHitbox" unique_id=1729161645]
+shape = SubResource("RectangleShape2D_4agdh")

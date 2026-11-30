@@ -43,6 +43,9 @@ const LEVEL_UNLOCK_TABLE: Dictionary = {
 
 var highest_stage_cleared: int = 0
 var max_hp: int = DEFAULT_MAX_HP
+var total_run_time: float = 0.0
+var total_coins_collected: int = 0
+var suppress_ultimate_gain: bool = false
 
 var current_stage: int = 1:
 	set(value):
@@ -91,12 +94,17 @@ var move_speed: float = DEFAULT_MOVE_SPEED:
 			move_speed_changed.emit(move_speed)
 
 var unlocked_bomb_slots: Array[int] = [1]
-var bomb_ammo: Dictionary = {
+var special_ammo: Dictionary = {
 	2: 0,
 	3: 0,
 	4: 0,
 	5: 0,
 }
+var bomb_ammo: Dictionary:
+	get:
+		return special_ammo
+	set(value):
+		special_ammo = value
 
 var ultimate_charge: float = 0.0:
 	set(value):
@@ -114,6 +122,8 @@ func reset_run() -> void:
 	max_hp = DEFAULT_MAX_HP
 	current_stage = 1
 	coins = 0
+	total_coins_collected = 0
+	total_run_time = 0.0
 	hp = DEFAULT_MAX_HP
 	level = 1
 	xp = 0
@@ -122,12 +132,20 @@ func reset_run() -> void:
 	blast_range = DEFAULT_BLAST_RANGE
 	move_speed = DEFAULT_MOVE_SPEED
 	unlocked_bomb_slots = [1]
-	bomb_ammo = {2: 0, 3: 0, 4: 0, 5: 0}
+	special_ammo = {2: 0, 3: 0, 4: 0, 5: 0}
 	ultimate_charge = 0.0
 
-	_write_meta_cleared_run()
+	clear_active_run_checkpoint()
 	_emit_all_state_signals()
 	run_reset.emit()
+
+
+func clear_active_run_checkpoint() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)
+	cfg.set_value("meta", "highest_stage_cleared", highest_stage_cleared)
+	cfg.set_value("meta", "has_active_run", false)
+	cfg.save(SAVE_PATH)
 
 
 func save_run() -> void:
@@ -138,6 +156,8 @@ func save_run() -> void:
 
 	cfg.set_value("checkpoint", "current_stage", current_stage)
 	cfg.set_value("checkpoint", "coins", coins)
+	cfg.set_value("checkpoint", "total_coins_collected", total_coins_collected)
+	cfg.set_value("checkpoint", "total_run_time", total_run_time)
 	cfg.set_value("checkpoint", "hp", hp)
 	cfg.set_value("checkpoint", "max_hp", max_hp)
 	cfg.set_value("checkpoint", "level", level)
@@ -147,7 +167,8 @@ func save_run() -> void:
 	cfg.set_value("checkpoint", "blast_range", blast_range)
 	cfg.set_value("checkpoint", "move_speed", move_speed)
 	cfg.set_value("checkpoint", "unlocked_bomb_slots", unlocked_bomb_slots.duplicate())
-	cfg.set_value("checkpoint", "bomb_ammo", bomb_ammo.duplicate())
+	cfg.set_value("checkpoint", "special_ammo", special_ammo.duplicate())
+	cfg.set_value("checkpoint", "bomb_ammo", special_ammo.duplicate())
 	cfg.set_value("checkpoint", "ultimate_charge", ultimate_charge)
 	cfg.save(SAVE_PATH)
 
@@ -170,6 +191,8 @@ func load_run() -> bool:
 	max_hp = maxi(1, int(cfg.get_value("checkpoint", "max_hp", DEFAULT_MAX_HP)))
 	current_stage = clampi(int(cfg.get_value("checkpoint", "current_stage", 1)), 1, MAX_STAGE)
 	coins = maxi(0, int(cfg.get_value("checkpoint", "coins", 0)))
+	total_coins_collected = maxi(coins, int(cfg.get_value("checkpoint", "total_coins_collected", coins)))
+	total_run_time = maxf(0.0, float(cfg.get_value("checkpoint", "total_run_time", 0.0)))
 	hp = clampi(int(cfg.get_value("checkpoint", "hp", max_hp)), 0, max_hp)
 	level = maxi(1, int(cfg.get_value("checkpoint", "level", 1)))
 	xp = maxi(0, int(cfg.get_value("checkpoint", "xp", 0)))
@@ -187,14 +210,16 @@ func load_run() -> bool:
 				unlocked_bomb_slots.append(slot_int)
 	unlocked_bomb_slots.sort()
 
-	var saved_ammo: Variant = cfg.get_value("checkpoint", "bomb_ammo", {})
-	bomb_ammo = {2: 0, 3: 0, 4: 0, 5: 0}
+	var saved_ammo: Variant = cfg.get_value("checkpoint", "special_ammo", null)
+	if saved_ammo == null:
+		saved_ammo = cfg.get_value("checkpoint", "bomb_ammo", {})
+	special_ammo = {2: 0, 3: 0, 4: 0, 5: 0}
 	if saved_ammo is Dictionary:
 		for k in [2, 3, 4, 5]:
 			if (saved_ammo as Dictionary).has(k):
-				bomb_ammo[k] = maxi(0, int((saved_ammo as Dictionary)[k]))
+				special_ammo[k] = maxi(0, int((saved_ammo as Dictionary)[k]))
 			elif (saved_ammo as Dictionary).has(str(k)):
-				bomb_ammo[k] = maxi(0, int((saved_ammo as Dictionary)[str(k)]))
+				special_ammo[k] = maxi(0, int((saved_ammo as Dictionary)[str(k)]))
 
 	ultimate_charge = clampf(float(cfg.get_value("checkpoint", "ultimate_charge", 0.0)), 0.0, 100.0)
 	_emit_all_state_signals()
@@ -208,6 +233,8 @@ func record_stage_cleared(stage_num: int) -> void:
 func add_coins(amount: int) -> void:
 	if amount == 0:
 		return
+	if amount > 0:
+		total_coins_collected += amount
 	coins = maxi(0, coins + amount)
 
 
@@ -283,14 +310,14 @@ func is_bomb_slot_unlocked(slot_number: int) -> bool:
 func get_bomb_ammo(slot_number: int) -> int:
 	if slot_number <= 1:
 		return -1
-	return maxi(0, int(bomb_ammo.get(slot_number, 0)))
+	return maxi(0, int(special_ammo.get(slot_number, 0)))
 
 
 func add_bomb_ammo(slot_number: int, delta_ammo: int) -> void:
 	if slot_number < 2 or slot_number > 5 or delta_ammo == 0:
 		return
 	var updated: int = maxi(0, get_bomb_ammo(slot_number) + delta_ammo)
-	bomb_ammo[slot_number] = updated
+	special_ammo[slot_number] = updated
 	bomb_ammo_changed.emit(slot_number, updated)
 
 
@@ -306,14 +333,12 @@ func consume_bomb_ammo(slot_number: int) -> bool:
 	if not can_use_bomb_slot(slot_number):
 		return false
 	var remaining: int = maxi(0, get_bomb_ammo(slot_number) - 1)
-	bomb_ammo[slot_number] = remaining
+	special_ammo[slot_number] = remaining
 	bomb_ammo_changed.emit(slot_number, remaining)
 	if remaining == 0:
 		bomb_slot_depleted.emit(slot_number)
 	return true
 
-
-var suppress_ultimate_gain: bool = false
 
 func add_ultimate_charge(amount: float) -> void:
 	if amount <= 0.0 or suppress_ultimate_gain:
@@ -345,14 +370,6 @@ func _load_meta_only() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) == OK:
 		highest_stage_cleared = maxi(0, int(cfg.get_value("meta", "highest_stage_cleared", 0)))
-
-
-func _write_meta_cleared_run() -> void:
-	var cfg := ConfigFile.new()
-	cfg.load(SAVE_PATH)
-	cfg.set_value("meta", "highest_stage_cleared", highest_stage_cleared)
-	cfg.set_value("meta", "has_active_run", false)
-	cfg.save(SAVE_PATH)
 
 
 func _emit_all_state_signals() -> void:

@@ -45,6 +45,35 @@ var _ult_ready_style: StyleBoxFlat
 @onready var ult_key_label: Label = $Overlay/BottomHotbar/SlotsRow/UltimateSlot/SlotContent/TextCol/KeyLabel
 @onready var ult_charge_bar: ProgressBar = $Overlay/BottomHotbar/SlotsRow/UltimateSlot/SlotContent/TextCol/ChargeBar
 @onready var screen_flash: ColorRect = $Overlay/ScreenFlash
+@onready var boss_bar_panel: PanelContainer = $Overlay/BossBarPanel
+@onready var boss_name_label: Label = $Overlay/BossBarPanel/BossVBox/HeaderRow/BossNameLabel
+@onready var boss_hp_label: Label = $Overlay/BossBarPanel/BossVBox/HeaderRow/BossHPLabel
+@onready var boss_hp_bar: ProgressBar = $Overlay/BossBarPanel/BossVBox/BossHPBar
+
+
+func show_boss_bar(boss_title: String, current_hp: int, max_hp: int) -> void:
+	update_boss_bar(boss_title, current_hp, max_hp)
+	if boss_bar_panel != null:
+		boss_bar_panel.visible = true
+
+
+func update_boss_bar(boss_title: String, current_hp: int, max_hp: int) -> void:
+	var safe_max: int = maxi(1, max_hp)
+	var safe_cur: int = clampi(current_hp, 0, safe_max)
+	if boss_name_label != null:
+		boss_name_label.text = boss_title
+	if boss_hp_label != null:
+		boss_hp_label.text = "%d / %d" % [safe_cur, safe_max]
+	if boss_hp_bar != null:
+		boss_hp_bar.max_value = float(safe_max)
+		boss_hp_bar.value = float(safe_cur)
+	if boss_bar_panel != null and safe_cur <= 0:
+		boss_bar_panel.visible = false
+
+
+func hide_boss_bar() -> void:
+	if boss_bar_panel != null:
+		boss_bar_panel.visible = false
 
 
 func _ready() -> void:

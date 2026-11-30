@@ -8,4 +8,5 @@ extends Resource
 @export var xp_reward: int = 25
 @export var coin_reward: int = 15
 @export var chases_player: bool = false
+@export var explodes_on_death: bool = false
 @export var texture: Texture2D

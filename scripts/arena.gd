@@ -58,9 +58,11 @@ func _ready() -> void:
 		generate_arena()
 
 
-func generate_arena() -> void:
+func generate_arena(custom_brick_ratio: float = -1.0, spawn_exit_portal: bool = true) -> void:
 	if tile_map_layer == null:
 		return
+
+	var effective_ratio: float = brick_fill_ratio if custom_brick_ratio < 0.0 else clampf(custom_brick_ratio, 0.0, 0.85)
 
 	var rng := RandomNumberGenerator.new()
 	if fixed_seed != 0:
@@ -90,7 +92,7 @@ func generate_arena() -> void:
 				tile_map_layer.set_cell(cell, SOURCE_ID, ATLAS_PILLAR)
 			elif cell in SAFE_SPAWN_CELLS:
 				continue
-			elif rng.randf() < brick_fill_ratio:
+			elif rng.randf() < effective_ratio:
 				tile_map_layer.set_cell(cell, SOURCE_ID, ATLAS_CRACKED_BRICK)
 				brick_cells.append(cell)
 				if _tile_distance_from_spawn(cell) >= 4.0:
@@ -107,14 +109,15 @@ func generate_arena() -> void:
 		tile_map_layer.erase_cell(freed_cell)
 		far_open_cells.append(freed_cell)
 
-	if far_brick_cells.is_empty():
-		var fallback_cell := Vector2i(5, 1)
-		tile_map_layer.set_cell(fallback_cell, SOURCE_ID, ATLAS_CRACKED_BRICK)
-		far_brick_cells.append(fallback_cell)
-		brick_cells.append(fallback_cell)
+	if spawn_exit_portal:
+		if far_brick_cells.is_empty():
+			var fallback_cell := Vector2i(5, 1)
+			tile_map_layer.set_cell(fallback_cell, SOURCE_ID, ATLAS_CRACKED_BRICK)
+			far_brick_cells.append(fallback_cell)
+			brick_cells.append(fallback_cell)
 
-	portal_cell = far_brick_cells[rng.randi_range(0, far_brick_cells.size() - 1)]
-	_spawn_hidden_portal(portal_cell)
+		portal_cell = far_brick_cells[rng.randi_range(0, far_brick_cells.size() - 1)]
+		_spawn_hidden_portal(portal_cell)
 
 
 func get_valid_zombie_spawn_cells(count: int, min_tile_distance: float = 4.0) -> Array[Vector2i]:

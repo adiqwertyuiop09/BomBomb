@@ -2,6 +2,7 @@ class_name Zombie
 extends CharacterBody2D
 
 signal died(zombie: Zombie)
+signal volatile_detonated(grid_cell: Vector2i)
 
 const CARDINAL_DIRS: Array[Vector2i] = [
 	Vector2i.UP,
@@ -11,18 +12,24 @@ const CARDINAL_DIRS: Array[Vector2i] = [
 ]
 const CHASE_SPEED_MULTIPLIER: float = 1.2
 const FROST_TINT := Color(0.42, 0.96, 1.45, 1.0)
+const VOLATILE_WARNING_DURATION: float = 0.35
 
 @export var zombie_data: ZombieData
 
 var current_hp: int = 1
+var _max_hp: int = 1
 var _move_dir: Vector2i = Vector2i.LEFT
 var _last_decision_cell := Vector2i(-999, -999)
 var _damage_cooldown: float = 0.0
 var _flash_timer: float = 0.0
 var _freeze_timer: float = 0.0
+var _volatile_warning_timer: float = -1.0
 var _is_dying: bool = false
 var _is_chasing_los: bool = false
 var _last_hit_frost: bool = false
+
+var _hp_bar_bg: ColorRect = null
+var _hp_bar_fill: ColorRect = null
 
 var _arena: Arena = null
 var _player_target: Node2D = null
@@ -46,8 +53,9 @@ func setup(data: ZombieData, world_pos: Vector2, arena_ref: Arena, player_ref: N
 func _ready() -> void:
 	_rng.randomize()
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
-	if current_hp <= 0:
+	if _max_hp <= 1 and zombie_data != null and zombie_data.max_hp > 1:
 		_apply_zombie_data(0)
+	_ensure_mini_hp_bar()
 	if contact_hitbox != null:
 		contact_hitbox.body_entered.connect(_on_contact_body_entered)
 	if _arena != null:
@@ -61,6 +69,18 @@ func _process(delta: float) -> void:
 		_damage_cooldown = maxf(0.0, _damage_cooldown - delta)
 
 	if _is_dying:
+		if _volatile_warning_timer >= 0.0:
+			_volatile_warning_timer -= delta
+			if visual_sprite != null:
+				var pulse: float = 0.5 + 0.5 * sin(_volatile_warning_timer * 58.0)
+				var s: float = lerpf(1.02, 1.32, pulse)
+				visual_sprite.scale = Vector2(s, s)
+				visual_sprite.modulate = Color(3.0, 2.3, 0.7, 1.0) if pulse >= 0.5 else Color(2.6, 0.45, 0.3, 1.0)
+			if _volatile_warning_timer <= 0.0:
+				_volatile_warning_timer = -1.0
+				if _arena != null:
+					volatile_detonated.emit(_arena.world_to_grid(global_position))
+				queue_free()
 		return
 
 	if _freeze_timer > 0.0:
@@ -149,13 +169,19 @@ func is_frozen() -> bool:
 	return _freeze_timer > 0.0
 
 
+func has_visible_mini_hp_bar() -> bool:
+	return _hp_bar_bg != null and _hp_bar_bg.visible
+
+
 func take_damage(amount: int = 1, is_frost: bool = false) -> void:
 	if _is_dying or _damage_cooldown > 0.0:
 		return
 	_damage_cooldown = 0.35
 	_last_hit_frost = is_frost
-	current_hp -= maxi(1, amount)
+	current_hp = maxi(0, current_hp - maxi(1, amount))
 	_flash_timer = 0.12
+	_refresh_mini_hp_bar()
+
 	if visual_sprite != null:
 		visual_sprite.modulate = FROST_TINT if is_frost else Color(3.0, 3.0, 3.0, 1.0)
 
@@ -170,6 +196,8 @@ func _die() -> void:
 		return
 	_is_dying = true
 	velocity = Vector2.ZERO
+	if _hp_bar_bg != null:
+		_hp_bar_bg.visible = false
 	if collision_shape != null:
 		collision_shape.set_deferred("disabled", true)
 	if contact_hitbox != null:
@@ -182,6 +210,10 @@ func _die() -> void:
 
 	died.emit(self)
 
+	if zombie_data != null and zombie_data.explodes_on_death:
+		_volatile_warning_timer = VOLATILE_WARNING_DURATION
+		return
+
 	if visual_sprite != null:
 		visual_sprite.modulate = FROST_TINT if _last_hit_frost else Color(3.2, 3.2, 3.2, 1.0)
 		var tw: Tween = create_tween()
@@ -193,12 +225,50 @@ func _die() -> void:
 		queue_free()
 
 
+func _ensure_mini_hp_bar() -> void:
+	if _max_hp <= 1 or _hp_bar_bg != null:
+		return
+
+	_hp_bar_bg = ColorRect.new()
+	_hp_bar_bg.color = Color("#0b0f17")
+	_hp_bar_bg.position = Vector2(-14.0, -22.0)
+	_hp_bar_bg.size = Vector2(28.0, 5.0)
+	_hp_bar_bg.visible = false
+	_hp_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hp_bar_bg)
+
+	_hp_bar_fill = ColorRect.new()
+	_hp_bar_fill.color = Color("#ff4757")
+	_hp_bar_fill.position = Vector2(1.0, 1.0)
+	_hp_bar_fill.size = Vector2(26.0, 3.0)
+	_hp_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp_bar_bg.add_child(_hp_bar_fill)
+
+
+func _refresh_mini_hp_bar() -> void:
+	if _max_hp <= 1:
+		return
+	_ensure_mini_hp_bar()
+	if _hp_bar_bg == null or _hp_bar_fill == null:
+		return
+
+	if current_hp > 0 and current_hp < _max_hp:
+		_hp_bar_bg.visible = true
+		var ratio: float = clampf(float(current_hp) / float(_max_hp), 0.0, 1.0)
+		_hp_bar_fill.size.x = 26.0 * ratio
+		_hp_bar_fill.color = Color("#ffa502") if ratio > 0.4 else Color("#ff4757")
+	else:
+		_hp_bar_bg.visible = false
+
+
 func _apply_zombie_data(bonus_hp: int = 0) -> void:
 	if zombie_data == null:
 		return
-	current_hp = maxi(1, zombie_data.max_hp + bonus_hp)
+	_max_hp = maxi(1, zombie_data.max_hp + bonus_hp)
+	current_hp = _max_hp
 	if visual_sprite != null and zombie_data.texture != null:
 		visual_sprite.texture = zombie_data.texture
+	_refresh_mini_hp_bar()
 
 
 func _choose_direction(cell: Vector2i, force_turn: bool) -> Vector2i:

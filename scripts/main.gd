@@ -3,15 +3,21 @@ extends Node2D
 const PLAYER_START_TILE := Vector2i(1, 1)
 const STAGE_TIME_SECONDS: int = 150
 const SHOP_AFTER_STAGES: Array[int] = [2, 4, 6, 8]
+const MAX_ACTIVE_MINIONS: int = 4
 
 const BOMB_SCENE: PackedScene = preload("res://scenes/entities/bomb.tscn")
 const EXPLOSION_SCENE: PackedScene = preload("res://scenes/entities/explosion.tscn")
 const ZOMBIE_SCENE: PackedScene = preload("res://scenes/entities/zombie.tscn")
+const BOSS_SCENE: PackedScene = preload("res://scenes/entities/boss.tscn")
 
 const SHAMBLER_DATA: ZombieData = preload("res://resources/zombies/shambler.tres")
 const SPRINTER_DATA: ZombieData = preload("res://resources/zombies/sprinter.tres")
+const RIOT_BRUTE_DATA: ZombieData = preload("res://resources/zombies/riot_brute.tres")
+const VOLATILE_DATA: ZombieData = preload("res://resources/zombies/volatile.tres")
 
 var zombies_remaining: int = 0
+var active_boss: Boss = null
+var _summoned_minions: Array[Zombie] = []
 var _planted_bombs: Dictionary = {}
 var _is_game_over: bool = false
 var _is_transitioning: bool = false
@@ -29,6 +35,7 @@ var _shake_rng := RandomNumberGenerator.new()
 @onready var hud: HUD = $HUD
 @onready var game_over_overlay: GameOverOverlay = $GameOver
 @onready var supply_shop: SupplyShop = $SupplyShop
+@onready var victory_overlay: VictoryOverlay = $Victory
 
 
 func _ready() -> void:
@@ -54,6 +61,9 @@ func _ready() -> void:
 	if supply_shop != null:
 		supply_shop.continue_pressed.connect(_on_supply_shop_continue)
 
+	if victory_overlay != null:
+		victory_overlay.play_again_requested.connect(_on_new_run_requested)
+
 	if GameState.has_saved_run() and GameState.load_run():
 		if GameState.hp <= 0:
 			GameState.hp = GameState.max_hp
@@ -64,6 +74,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _is_game_over and not _is_transitioning and not _is_shop_open:
+		GameState.total_run_time += delta
+
 	if _shake_timer > 0.0:
 		_shake_timer = maxf(0.0, _shake_timer - delta)
 		if _shake_timer <= 0.0:
@@ -81,6 +94,8 @@ func start_stage(stage_num: int) -> void:
 	_is_game_over = false
 	_is_transitioning = false
 	_is_shop_open = false
+	active_boss = null
+	_summoned_minions.clear()
 	position = Vector2.ZERO
 	GameState.current_stage = stage_num
 
@@ -90,16 +105,22 @@ func start_stage(stage_num: int) -> void:
 		game_over_overlay.hide_overlay()
 	if supply_shop != null:
 		supply_shop.close_shop()
+	if victory_overlay != null:
+		victory_overlay.hide_overlay()
+	if hud != null:
+		hud.hide_boss_bar()
 
 	if arena != null:
-		arena.generate_arena()
+		var stage_brick_ratio: float = _brick_ratio_for_stage(stage_num)
+		var spawn_portal: bool = (stage_num < GameState.MAX_STAGE)
+		arena.generate_arena(stage_brick_ratio, spawn_portal)
 		if arena.exit_portal != null and not arena.exit_portal.portal_entered.is_connected(_on_exit_portal_entered):
 			arena.exit_portal.portal_entered.connect(_on_exit_portal_entered)
 
 	if player != null and arena != null:
 		player.prepare_for_stage(arena.grid_to_world(PLAYER_START_TILE))
 
-	_spawn_stage_zombies(stage_num)
+	_spawn_stage_encounter(stage_num)
 
 	if hud != null:
 		hud.sync_from_game_state()
@@ -107,53 +128,275 @@ func start_stage(stage_num: int) -> void:
 		hud.reset_stage_timer(STAGE_TIME_SECONDS)
 
 
-func _spawn_stage_zombies(stage_num: int) -> void:
+func _brick_ratio_for_stage(stage_num: int) -> float:
+	if stage_num == 5:
+		return 0.26
+	if stage_num == 10:
+		return 0.20
+	if stage_num >= 6:
+		return 0.46
+	return 0.48
+
+
+func _spawn_stage_encounter(stage_num: int) -> void:
 	zombies_remaining = 0
-	if arena == null or ZOMBIE_SCENE == null:
+	if arena == null:
 		return
 
 	var wave: Array[ZombieData] = _build_stage_wave(stage_num)
-	var spawn_cells: Array[Vector2i] = arena.get_valid_zombie_spawn_cells(wave.size(), 4.0)
 	var container: Node = entities_root if entities_root != null else self
 
-	for i in range(mini(wave.size(), spawn_cells.size())):
-		var zombie := ZOMBIE_SCENE.instantiate() as Zombie
-		if zombie == null:
-			continue
-		var bonus_hp: int = 1 if (stage_num >= 5 and i % 2 == 0) else 0
-		container.add_child(zombie)
-		zombie.setup(wave[i], arena.grid_to_world(spawn_cells[i]), arena, player, _planted_bombs, bonus_hp)
-		zombie.died.connect(_on_zombie_died)
-		zombies_remaining += 1
+	var needed_cells: int = wave.size() + (1 if stage_num in [5, 10] else 0)
+	var spawn_cells: Array[Vector2i] = arena.get_valid_zombie_spawn_cells(maxi(1, needed_cells), 4.0)
+	var cell_cursor: int = 0
+
+	if stage_num in [5, 10] and BOSS_SCENE != null and not spawn_cells.is_empty():
+		var boss_cell: Vector2i = _pick_far_boss_cell(spawn_cells)
+		spawn_cells.erase(boss_cell)
+		var boss := BOSS_SCENE.instantiate() as Boss
+		if boss != null:
+			var kind: Boss.BossKind = Boss.BossKind.ABOMINATION_KING if stage_num == 10 else Boss.BossKind.JUGGERNAUT
+			container.add_child(boss)
+			boss.setup(kind, arena.grid_to_world(boss_cell), arena, player, _planted_bombs)
+			boss.hp_updated.connect(_on_boss_hp_updated)
+			boss.died.connect(_on_boss_died)
+			boss.summon_minions_requested.connect(_on_boss_summon_minions)
+			boss.shockwave_requested.connect(_on_boss_shockwave_requested)
+			active_boss = boss
+			zombies_remaining += 1
+			if hud != null:
+				hud.show_boss_bar(boss.get_boss_display_name(), boss.current_hp, boss.max_hp)
+
+	for i in range(wave.size()):
+		if spawn_cells.is_empty():
+			break
+		var cell: Vector2i = spawn_cells[cell_cursor % spawn_cells.size()]
+		cell_cursor += 1
+		_spawn_single_zombie(wave[i], cell, false)
 
 	arena.set_portal_unlocked(zombies_remaining <= 0)
 
 
+func _spawn_single_zombie(data: ZombieData, cell: Vector2i, is_summoned_minion: bool) -> Zombie:
+	if ZOMBIE_SCENE == null or arena == null:
+		return null
+	var zombie := ZOMBIE_SCENE.instantiate() as Zombie
+	if zombie == null:
+		return null
+	var container: Node = entities_root if entities_root != null else self
+	container.add_child(zombie)
+	zombie.setup(data, arena.grid_to_world(cell), arena, player, _planted_bombs, 0)
+	zombie.died.connect(_on_zombie_died)
+	zombie.volatile_detonated.connect(_on_volatile_detonated)
+	zombies_remaining += 1
+	if is_summoned_minion:
+		_summoned_minions.append(zombie)
+	return zombie
+
+
+func _pick_far_boss_cell(cells: Array[Vector2i]) -> Vector2i:
+	var best_cell: Vector2i = cells[0]
+	var best_dist: float = -1.0
+	for c in cells:
+		var d: float = Vector2(c - PLAYER_START_TILE).length_squared()
+		if d > best_dist:
+			best_dist = d
+			best_cell = c
+	return best_cell
+
+
 func _build_stage_wave(stage_num: int) -> Array[ZombieData]:
 	var wave: Array[ZombieData] = []
-	if stage_num <= 1:
-		for _i in range(3):
-			wave.append(SHAMBLER_DATA)
-	elif stage_num == 2:
-		for _i in range(5):
-			wave.append(SHAMBLER_DATA)
-	else:
-		var total_count: int = 3 + stage_num
-		var sprinter_count: int = mini(total_count - 2, maxi(2, stage_num - 1))
-		var shambler_count: int = maxi(1, total_count - sprinter_count)
-		for _i in range(shambler_count):
-			wave.append(SHAMBLER_DATA)
-		for _i in range(sprinter_count):
-			wave.append(SPRINTER_DATA)
+	match stage_num:
+		1:
+			_append_many(wave, SHAMBLER_DATA, 3)
+		2:
+			_append_many(wave, SHAMBLER_DATA, 5)
+		3:
+			_append_many(wave, SHAMBLER_DATA, 4)
+			_append_many(wave, SPRINTER_DATA, 2)
+		4:
+			_append_many(wave, SHAMBLER_DATA, 4)
+			_append_many(wave, SPRINTER_DATA, 3)
+		5:
+			# Stage 5 Boss (The Juggernaut) + 2 Shamblers
+			_append_many(wave, SHAMBLER_DATA, 2)
+		6:
+			_append_many(wave, SHAMBLER_DATA, 3)
+			_append_many(wave, SPRINTER_DATA, 3)
+			_append_many(wave, RIOT_BRUTE_DATA, 2)
+		7:
+			_append_many(wave, SPRINTER_DATA, 3)
+			_append_many(wave, RIOT_BRUTE_DATA, 3)
+			_append_many(wave, VOLATILE_DATA, 1)
+		8:
+			_append_many(wave, SPRINTER_DATA, 3)
+			_append_many(wave, RIOT_BRUTE_DATA, 2)
+			_append_many(wave, VOLATILE_DATA, 3)
+		9:
+			_append_many(wave, SPRINTER_DATA, 4)
+			_append_many(wave, RIOT_BRUTE_DATA, 3)
+			_append_many(wave, VOLATILE_DATA, 3)
+		10:
+			# Stage 10 Final Boss (Abomination King) summons its own minions
+			pass
+		_:
+			_append_many(wave, SPRINTER_DATA, 4)
+			_append_many(wave, RIOT_BRUTE_DATA, 3)
 	return wave
 
 
-func _on_zombie_died(_zombie: Zombie) -> void:
+static func _append_many(target: Array[ZombieData], data: ZombieData, count: int) -> void:
+	for _i in range(count):
+		target.append(data)
+
+
+func _on_boss_hp_updated(boss_title: String, current_hp: int, max_hp: int) -> void:
+	if hud != null:
+		hud.update_boss_bar(boss_title, current_hp, max_hp)
+
+
+func _on_boss_summon_minions(use_sprinter: bool, count: int) -> void:
+	if _is_game_over or _is_transitioning or _is_shop_open or arena == null:
+		return
+
+	_prune_summoned_minions()
+	var slots_available: int = MAX_ACTIVE_MINIONS - _summoned_minions.size()
+	if slots_available <= 0:
+		return
+
+	var to_spawn: int = mini(count, slots_available)
+	var candidate_cells: Array[Vector2i] = []
+	var player_cell: Vector2i = arena.world_to_grid(player.global_position) if player != null else PLAYER_START_TILE
+
+	for y in range(1, Arena.GRID_HEIGHT - 1):
+		for x in range(1, Arena.GRID_WIDTH - 1):
+			var c := Vector2i(x, y)
+			if arena.is_cell_solid(c) or _planted_bombs.has(c):
+				continue
+			if Vector2(c - player_cell).length() >= 3.0:
+				candidate_cells.append(c)
+
+	if candidate_cells.is_empty():
+		return
+
+	var data_to_use: ZombieData = SPRINTER_DATA if use_sprinter else SHAMBLER_DATA
+	for _i in range(to_spawn):
+		var pick_idx: int = _shake_rng.randi_range(0, candidate_cells.size() - 1)
+		var chosen_cell: Vector2i = candidate_cells[pick_idx]
+		candidate_cells.remove_at(pick_idx)
+		_spawn_single_zombie(data_to_use, chosen_cell, true)
+		if candidate_cells.is_empty():
+			break
+
+	if hud != null:
+		hud.set_zombie_count(zombies_remaining)
+	if arena != null:
+		arena.set_portal_unlocked(false)
+
+
+func _on_boss_shockwave_requested(center_cell: Vector2i, blast_range: int) -> void:
+	if _is_game_over or _is_transitioning or _is_shop_open:
+		return
+	if arena == null or EXPLOSION_SCENE == null:
+		return
+
+	var shock := EXPLOSION_SCENE.instantiate() as Explosion
+	if shock == null:
+		return
+	var container: Node = entities_root if entities_root != null else self
+	container.add_child(shock)
+	shock.execute_boss_shockwave(center_cell, blast_range, arena, _planted_bombs)
+	_trigger_screen_shake(5.0, 0.22)
+
+
+func _on_boss_died(boss: Boss) -> void:
+	if hud != null:
+		hud.hide_boss_bar()
+	if active_boss == boss:
+		active_boss = null
+
+	# Defeating the Stage 10 Abomination King wins the entire campaign!
+	if boss != null and boss.boss_kind == Boss.BossKind.ABOMINATION_KING:
+		_handle_campaign_victory()
+		return
+
 	zombies_remaining = maxi(0, zombies_remaining - 1)
 	if hud != null:
 		hud.set_zombie_count(zombies_remaining)
 	if zombies_remaining == 0 and arena != null:
 		arena.set_portal_unlocked(true)
+
+
+func _handle_campaign_victory() -> void:
+	if _is_game_over:
+		return
+	_is_game_over = true
+	_is_transitioning = true
+	zombies_remaining = 0
+	position = Vector2.ZERO
+	_shake_timer = 0.0
+
+	if hud != null:
+		hud.set_zombie_count(0)
+		hud.set_timer_active(false)
+		hud.hide_boss_bar()
+		hud.trigger_white_flash()
+
+	if player != null:
+		player.is_input_locked = true
+		player.velocity = Vector2.ZERO
+
+	# Clear remaining summoned minions & hazards cleanly
+	if entities_root != null:
+		for child in entities_root.get_children():
+			if child != active_boss:
+				child.set_process(false)
+				child.set_physics_process(false)
+				if child is Zombie:
+					child.queue_free()
+
+	GameState.record_stage_cleared(GameState.MAX_STAGE)
+	GameState.clear_active_run_checkpoint()
+
+	if victory_overlay != null:
+		victory_overlay.show_victory(
+			GameState.total_run_time,
+			GameState.level,
+			GameState.total_coins_collected,
+			GameState.hp
+		)
+
+
+func _on_zombie_died(zombie: Zombie) -> void:
+	_summoned_minions.erase(zombie)
+	zombies_remaining = maxi(0, zombies_remaining - 1)
+	if hud != null:
+		hud.set_zombie_count(zombies_remaining)
+	if zombies_remaining == 0 and arena != null and active_boss == null:
+		arena.set_portal_unlocked(true)
+
+
+func _on_volatile_detonated(cell: Vector2i) -> void:
+	if _is_game_over or _is_transitioning or _is_shop_open:
+		return
+	if arena == null or EXPLOSION_SCENE == null:
+		return
+
+	var explosion := EXPLOSION_SCENE.instantiate() as Explosion
+	if explosion == null:
+		return
+	var container: Node = entities_root if entities_root != null else self
+	container.add_child(explosion)
+	explosion.execute_blast(cell, 1, arena, _planted_bombs, GameState.BombType.CLASSIC, container)
+
+
+func _prune_summoned_minions() -> void:
+	var valid_list: Array[Zombie] = []
+	for m in _summoned_minions:
+		if m != null and is_instance_valid(m) and not m._is_dying:
+			valid_list.append(m)
+	_summoned_minions = valid_list
 
 
 func _on_exit_portal_entered() -> void:
@@ -165,9 +408,7 @@ func _on_exit_portal_entered() -> void:
 	GameState.record_stage_cleared(cleared_stage)
 
 	if cleared_stage >= GameState.MAX_STAGE:
-		var final_coins: int = GameState.coins
-		GameState.save_run()
-		_trigger_end_overlay("ALL 10 STAGES SURVIVED!", true, cleared_stage, final_coins)
+		_handle_campaign_victory()
 		return
 
 	var next_stage: int = cleared_stage + 1
@@ -185,6 +426,7 @@ func _open_supply_shop_deferred(cleared_stage: int) -> void:
 	_is_shop_open = true
 	if hud != null:
 		hud.set_timer_active(false)
+		hud.hide_boss_bar()
 	if player != null:
 		player.is_input_locked = true
 		player.velocity = Vector2.ZERO
@@ -297,6 +539,8 @@ func _trigger_screen_shake(strength: float, duration_sec: float) -> void:
 
 func _clear_dynamic_entities() -> void:
 	_planted_bombs.clear()
+	_summoned_minions.clear()
+	active_boss = null
 	if entities_root != null:
 		for child in entities_root.get_children():
 			if child is Bomb:

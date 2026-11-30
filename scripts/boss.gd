@@ -1,0 +1,473 @@
+class_name Boss
+extends CharacterBody2D
+
+enum BossKind {
+	JUGGERNAUT = 0,
+	ABOMINATION_KING = 1,
+}
+
+enum JuggernautState {
+	PATROL = 0,
+	TELEGRAPH = 1,
+	CHARGE = 2,
+	STUNNED = 3,
+}
+
+signal hp_updated(boss_title: String, current_hp: int, max_hp: int)
+signal died(boss: Boss)
+signal summon_minions_requested(use_sprinter: bool, count: int)
+signal shockwave_requested(center_cell: Vector2i, blast_range: int)
+
+const HIT_INVULN_DURATION: float = 0.4
+const BOSS_FREEZE_MAX: float = 1.5
+const FROST_TINT := Color(0.45, 0.96, 1.45, 1.0)
+const ENRAGED_TINT := Color(1.38, 0.52, 0.76, 1.0)
+
+const CARDINAL_DIRS: Array[Vector2i] = [
+	Vector2i.UP,
+	Vector2i.DOWN,
+	Vector2i.LEFT,
+	Vector2i.RIGHT,
+]
+
+const TEX_JUGGERNAUT: Texture2D = preload("res://assets/sprites/boss_juggernaut.png")
+const TEX_ABOMINATION_KING: Texture2D = preload("res://assets/sprites/boss_abomination_king.png")
+
+@export var boss_kind: BossKind = BossKind.JUGGERNAUT
+
+var max_hp: int = 8
+var current_hp: int = 8
+var xp_reward: int = 150
+var coin_reward: int = 150
+
+var _move_dir: Vector2i = Vector2i.LEFT
+var _last_decision_cell := Vector2i(-999, -999)
+var _damage_cooldown: float = 0.0
+var _flash_timer: float = 0.0
+var _freeze_timer: float = 0.0
+var _is_dying: bool = false
+
+# Juggernaut state
+var _jug_state: JuggernautState = JuggernautState.PATROL
+var _jug_timer: float = 0.0
+var _charge_cooldown: float = 2.2
+var _charge_dir: Vector2i = Vector2i.RIGHT
+
+# Abomination King state
+var _is_enraged: bool = false
+var _summon_timer: float = 4.5
+var _shockwave_cooldown: float = 3.5
+var _king_telegraph_timer: float = 0.0
+
+var _arena: Arena = null
+var _player_target: Node2D = null
+var _planted_bombs: Dictionary = {}
+var _rng := RandomNumberGenerator.new()
+
+@onready var visual_sprite: Sprite2D = $Sprite2D
+@onready var collision_shape: CollisionShape2D = $CollisionShape2D
+@onready var contact_hitbox: Area2D = $ContactHitbox
+
+
+func setup(kind: BossKind, world_pos: Vector2, arena_ref: Arena, player_ref: Node2D, bombs_dict: Dictionary) -> void:
+	boss_kind = kind
+	global_position = world_pos
+	_arena = arena_ref
+	_player_target = player_ref
+	_planted_bombs = bombs_dict
+	_configure_boss_stats()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	_configure_boss_stats()
+	if contact_hitbox != null:
+		contact_hitbox.body_entered.connect(_on_contact_body_entered)
+	if _arena != null:
+		var start_cell: Vector2i = _arena.world_to_grid(global_position)
+		_move_dir = _choose_patrol_direction(start_cell, true)
+		_last_decision_cell = start_cell
+	hp_updated.emit(get_boss_display_name(), current_hp, max_hp)
+
+
+func get_boss_display_name() -> String:
+	if boss_kind == BossKind.ABOMINATION_KING:
+		return "ABOMINATION KING — ENRAGED" if _is_enraged else "ABOMINATION KING"
+	return "THE JUGGERNAUT"
+
+
+func is_enraged() -> bool:
+	return _is_enraged
+
+
+func is_frozen() -> bool:
+	return _freeze_timer > 0.0
+
+
+func is_stunned() -> bool:
+	return boss_kind == BossKind.JUGGERNAUT and _jug_state == JuggernautState.STUNNED
+
+
+func apply_freeze(duration_sec: float = 3.0) -> void:
+	if _is_dying:
+		return
+	var resisted: float = minf(duration_sec, BOSS_FREEZE_MAX)
+	_freeze_timer = maxf(_freeze_timer, resisted)
+	velocity = Vector2.ZERO
+
+
+func take_damage(amount: int = 1, is_frost: bool = false) -> void:
+	if _is_dying or _damage_cooldown > 0.0:
+		return
+	_damage_cooldown = HIT_INVULN_DURATION
+	current_hp = maxi(0, current_hp - maxi(1, amount))
+	_flash_timer = 0.14
+
+	if boss_kind == BossKind.ABOMINATION_KING and not _is_enraged and current_hp > 0 and current_hp <= 7:
+		_enter_enraged_phase()
+
+	hp_updated.emit(get_boss_display_name(), current_hp, max_hp)
+
+	if current_hp <= 0:
+		_die()
+	elif is_frost:
+		apply_freeze(BOSS_FREEZE_MAX)
+
+
+func _process(delta: float) -> void:
+	if _damage_cooldown > 0.0:
+		_damage_cooldown = maxf(0.0, _damage_cooldown - delta)
+
+	if _is_dying:
+		return
+
+	if _freeze_timer > 0.0:
+		_freeze_timer = maxf(0.0, _freeze_timer - delta)
+
+	if _flash_timer > 0.0:
+		_flash_timer = maxf(0.0, _flash_timer - delta)
+
+	_update_visual_feedback()
+
+
+func _physics_process(delta: float) -> void:
+	if _is_dying:
+		velocity = Vector2.ZERO
+		return
+
+	if _freeze_timer > 0.0:
+		velocity = Vector2.ZERO
+		return
+
+	_check_player_contact()
+
+	if boss_kind == BossKind.JUGGERNAUT:
+		_tick_juggernaut(delta)
+	else:
+		_tick_abomination_king(delta)
+
+
+func _tick_juggernaut(delta: float) -> void:
+	if _arena == null:
+		return
+
+	match _jug_state:
+		JuggernautState.PATROL:
+			_charge_cooldown = maxf(0.0, _charge_cooldown - delta)
+			if _charge_cooldown <= 0.0:
+				var charge_candidate: Vector2i = _find_juggernaut_charge_dir()
+				if charge_candidate != Vector2i.ZERO:
+					_charge_dir = charge_candidate
+					_jug_state = JuggernautState.TELEGRAPH
+					_jug_timer = 0.6
+					velocity = Vector2.ZERO
+					return
+				_charge_cooldown = 1.0
+			_move_along_corridors(68.0, delta)
+
+		JuggernautState.TELEGRAPH:
+			velocity = Vector2.ZERO
+			_jug_timer -= delta
+			if _jug_timer <= 0.0:
+				_jug_state = JuggernautState.CHARGE
+
+		JuggernautState.CHARGE:
+			var current_cell: Vector2i = _arena.world_to_grid(global_position)
+			var cell_center: Vector2 = _arena.grid_to_world(current_cell)
+			if _charge_dir.x != 0:
+				global_position.y = move_toward(global_position.y, cell_center.y, 260.0 * delta)
+				if visual_sprite != null:
+					visual_sprite.flip_h = _charge_dir.x < 0
+			elif _charge_dir.y != 0:
+				global_position.x = move_toward(global_position.x, cell_center.x, 260.0 * delta)
+
+			# Smash through soft bricks directly in charge path
+			var ahead_cell: Vector2i = current_cell + _charge_dir
+			if _arena.is_cell_destructible(ahead_cell) and global_position.distance_to(_arena.grid_to_world(ahead_cell)) <= 44.0:
+				_arena.destroy_brick_at(ahead_cell)
+
+			velocity = Vector2(_charge_dir) * 255.0
+			move_and_slide()
+
+			if get_slide_collision_count() > 0 or test_move(global_transform, Vector2(_charge_dir) * 4.0):
+				_jug_state = JuggernautState.STUNNED
+				_jug_timer = 1.5
+				velocity = Vector2.ZERO
+
+		JuggernautState.STUNNED:
+			velocity = Vector2.ZERO
+			_jug_timer -= delta
+			if _jug_timer <= 0.0:
+				_jug_state = JuggernautState.PATROL
+				_charge_cooldown = 2.6
+				var cell_after: Vector2i = _arena.world_to_grid(global_position)
+				_move_dir = _choose_patrol_direction(cell_after, true)
+
+
+func _tick_abomination_king(delta: float) -> void:
+	if _arena == null:
+		return
+
+	# Periodic minion summoning (Phase 1: 2 Shamblers / 10s; Phase 2: 1 Sprinter / 8s)
+	_summon_timer -= delta
+	if _summon_timer <= 0.0:
+		if _is_enraged:
+			_summon_timer = 8.0
+			summon_minions_requested.emit(true, 1)
+		else:
+			_summon_timer = 10.0
+			summon_minions_requested.emit(false, 2)
+
+	# Phase 2 Shockwave telegraph & 3-tile cross hazard every 6 seconds
+	if _is_enraged:
+		if _king_telegraph_timer > 0.0:
+			velocity = Vector2.ZERO
+			_king_telegraph_timer -= delta
+			if _king_telegraph_timer <= 0.0:
+				var boss_cell: Vector2i = _arena.world_to_grid(global_position)
+				shockwave_requested.emit(boss_cell, 3)
+			return
+
+		_shockwave_cooldown -= delta
+		if _shockwave_cooldown <= 0.0:
+			_shockwave_cooldown = 6.0
+			_king_telegraph_timer = 0.65
+			velocity = Vector2.ZERO
+			return
+
+	var move_spd: float = 116.0 if _is_enraged else 82.0
+	_move_along_corridors(move_spd, delta)
+
+
+func _move_along_corridors(active_speed: float, delta: float) -> void:
+	if _arena == null:
+		return
+
+	var current_cell: Vector2i = _arena.world_to_grid(global_position)
+	var cell_center: Vector2 = _arena.grid_to_world(current_cell)
+	var dist_to_center: float = global_position.distance_to(cell_center)
+
+	if dist_to_center <= 5.0 and current_cell != _last_decision_cell:
+		_last_decision_cell = current_cell
+		_move_dir = _choose_patrol_direction(current_cell, false)
+
+	var probe_vec: Vector2 = Vector2(_move_dir) * maxf(active_speed * delta + 2.0, 4.0)
+	if _move_dir == Vector2i.ZERO or test_move(global_transform, probe_vec):
+		_move_dir = _choose_patrol_direction(current_cell, true)
+		_last_decision_cell = current_cell
+
+	if _move_dir.x != 0:
+		global_position.y = move_toward(global_position.y, cell_center.y, active_speed * 1.6 * delta)
+		if visual_sprite != null:
+			visual_sprite.flip_h = _move_dir.x < 0
+	elif _move_dir.y != 0:
+		global_position.x = move_toward(global_position.x, cell_center.x, active_speed * 1.6 * delta)
+
+	velocity = Vector2(_move_dir) * active_speed
+	move_and_slide()
+
+	if get_slide_collision_count() > 0:
+		var cell_now: Vector2i = _arena.world_to_grid(global_position)
+		_move_dir = _choose_patrol_direction(cell_now, true)
+
+
+func _find_juggernaut_charge_dir() -> Vector2i:
+	if _arena == null:
+		return Vector2i.ZERO
+
+	var current_cell: Vector2i = _arena.world_to_grid(global_position)
+
+	# Prefer charging toward player if aligned on an open row/column
+	if _player_target != null and is_instance_valid(_player_target):
+		var p_cell: Vector2i = _arena.world_to_grid(_player_target.global_position)
+		if p_cell.x == current_cell.x and p_cell.y != current_cell.y:
+			var dir_y := Vector2i(0, signi(p_cell.y - current_cell.y))
+			if _lane_run_length(current_cell, dir_y) >= 2:
+				return dir_y
+		elif p_cell.y == current_cell.y and p_cell.x != current_cell.x:
+			var dir_x := Vector2i(signi(p_cell.x - current_cell.x), 0)
+			if _lane_run_length(current_cell, dir_x) >= 2:
+				return dir_x
+
+	# Otherwise pick any cardinal lane with >= 2 open/brick cells before hitting stone
+	var valid_dirs: Array[Vector2i] = []
+	for d in CARDINAL_DIRS:
+		if _lane_run_length(current_cell, d) >= 2:
+			valid_dirs.append(d)
+	if valid_dirs.is_empty():
+		return Vector2i.ZERO
+	return valid_dirs[_rng.randi_range(0, valid_dirs.size() - 1)]
+
+
+func _lane_run_length(origin: Vector2i, dir: Vector2i) -> int:
+	var length: int = 0
+	for step in range(1, 10):
+		var c: Vector2i = origin + dir * step
+		if not _arena.is_cell_in_bounds(c) or _arena.is_cell_indestructible(c) or _planted_bombs.has(c):
+			break
+		length += 1
+	return length
+
+
+func _choose_patrol_direction(cell: Vector2i, force_turn: bool) -> Vector2i:
+	if _arena == null:
+		return Vector2i.LEFT
+
+	var open_dirs: Array[Vector2i] = []
+	for d in CARDINAL_DIRS:
+		var next_c: Vector2i = cell + d
+		if _arena.is_cell_in_bounds(next_c) and not _arena.is_cell_solid(next_c) and not _planted_bombs.has(next_c):
+			open_dirs.append(d)
+
+	if open_dirs.is_empty():
+		return Vector2i.ZERO
+
+	if not force_turn and _move_dir in open_dirs and open_dirs.size() <= 2:
+		return _move_dir
+
+	var non_reverse: Array[Vector2i] = []
+	for d in open_dirs:
+		if d != -_move_dir:
+			non_reverse.append(d)
+	var candidates: Array[Vector2i] = non_reverse if not non_reverse.is_empty() else open_dirs
+
+	if _player_target != null and is_instance_valid(_player_target) and _rng.randf() < 0.72:
+		var best_dir: Vector2i = candidates[0]
+		var best_dist: float = INF
+		for d in candidates:
+			var w: Vector2 = _arena.grid_to_world(cell + d)
+			var dist: float = w.distance_squared_to(_player_target.global_position)
+			if dist < best_dist:
+				best_dist = dist
+				best_dir = d
+		return best_dir
+
+	return candidates[_rng.randi_range(0, candidates.size() - 1)]
+
+
+func _enter_enraged_phase() -> void:
+	_is_enraged = true
+	_shockwave_cooldown = 2.0
+	_summon_timer = minf(_summon_timer, 3.5)
+
+
+func _configure_boss_stats() -> void:
+	if boss_kind == BossKind.ABOMINATION_KING:
+		max_hp = 14
+		current_hp = 14
+		xp_reward = 300
+		coin_reward = 250
+		_is_enraged = false
+		_summon_timer = 4.5
+		_shockwave_cooldown = 3.5
+		if visual_sprite != null:
+			visual_sprite.texture = TEX_ABOMINATION_KING
+	else:
+		max_hp = 8
+		current_hp = 8
+		xp_reward = 150
+		coin_reward = 150
+		_jug_state = JuggernautState.PATROL
+		_charge_cooldown = 2.2
+		if visual_sprite != null:
+			visual_sprite.texture = TEX_JUGGERNAUT
+
+
+func _update_visual_feedback() -> void:
+	if visual_sprite == null:
+		return
+
+	visual_sprite.position = Vector2.ZERO
+	if _flash_timer > 0.0:
+		visual_sprite.modulate = Color(2.8, 2.8, 2.8, 1.0)
+		return
+
+	if _freeze_timer > 0.0:
+		visual_sprite.modulate = FROST_TINT
+		return
+
+	if boss_kind == BossKind.JUGGERNAUT:
+		if _jug_state == JuggernautState.TELEGRAPH:
+			var flash: float = 0.5 + 0.5 * sin(_jug_timer * 38.0)
+			visual_sprite.modulate = Color(lerpf(1.3, 2.3, flash), 0.38, 0.38, 1.0)
+			visual_sprite.position.x = sin(_jug_timer * 60.0) * 2.5
+		elif _jug_state == JuggernautState.STUNNED:
+			var dizzy: float = 0.5 + 0.5 * sin(_jug_timer * 14.0)
+			visual_sprite.modulate = Color(lerpf(0.62, 0.9, dizzy), lerpf(0.65, 0.9, dizzy), 1.05, 1.0)
+		else:
+			visual_sprite.modulate = Color.WHITE
+	else:
+		if _king_telegraph_timer > 0.0:
+			var k_flash: float = 0.5 + 0.5 * sin(_king_telegraph_timer * 42.0)
+			visual_sprite.modulate = Color(lerpf(1.4, 2.4, k_flash), lerpf(0.55, 1.1, k_flash), 1.35, 1.0)
+			visual_sprite.position.x = sin(_king_telegraph_timer * 60.0) * 2.5
+		elif _is_enraged:
+			visual_sprite.modulate = ENRAGED_TINT
+		else:
+			visual_sprite.modulate = Color.WHITE
+
+
+func _die() -> void:
+	if _is_dying:
+		return
+	_is_dying = true
+	velocity = Vector2.ZERO
+	if collision_shape != null:
+		collision_shape.set_deferred("disabled", true)
+	if contact_hitbox != null:
+		contact_hitbox.set_deferred("monitoring", false)
+
+	GameState.add_coins(coin_reward)
+	GameState.add_xp(xp_reward)
+	GameState.add_ultimate_charge(30.0)
+
+	died.emit(self)
+
+	if visual_sprite != null:
+		visual_sprite.position = Vector2.ZERO
+		visual_sprite.modulate = Color(3.2, 2.8, 2.2, 1.0)
+		var tw: Tween = create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(visual_sprite, "scale", Vector2(1.45, 1.45), 0.25)
+		tw.tween_property(visual_sprite, "modulate:a", 0.0, 0.25)
+		tw.chain().tween_callback(queue_free)
+	else:
+		queue_free()
+
+
+func _check_player_contact() -> void:
+	if _freeze_timer > 0.0 or contact_hitbox == null:
+		return
+	for body in contact_hitbox.get_overlapping_bodies():
+		_damage_player_body(body)
+
+
+func _on_contact_body_entered(body: Node2D) -> void:
+	if not _is_dying and _freeze_timer <= 0.0:
+		_damage_player_body(body)
+
+
+func _damage_player_body(body: Node2D) -> void:
+	if body != null and body.is_in_group("player") and body.has_method("take_damage"):
+		body.call("take_damage", 1)
