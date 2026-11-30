@@ -1,0 +1,32 @@
+[gd_scene format=3 uid="uid://dv4gae6iljt6t"]
+
+[ext_resource type="Script" uid="uid://cut1e1avunas4" path="res://scripts/zombie.gd" id="1_asks5"]
+[ext_resource type="Resource" uid="uid://dn4ei6u262v50" path="res://resources/zombies/shambler.tres" id="2_47c00"]
+[ext_resource type="Texture2D" uid="uid://bmm3yyqx8qgwe" path="res://assets/sprites/zombie_shambler.png" id="3_8iiss"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_q0vya"]
+size = Vector2(34, 34)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_8xkb4"]
+size = Vector2(30, 30)
+
+[node name="Zombie" type="CharacterBody2D" unique_id=816801881 groups=["zombies"]]
+z_index = 2
+collision_layer = 4
+motion_mode = 1
+script = ExtResource("1_asks5")
+zombie_data = ExtResource("2_47c00")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1510655646]
+texture = ExtResource("3_8iiss")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=909111888]
+shape = SubResource("RectangleShape2D_q0vya")
+
+[node name="ContactHitbox" type="Area2D" parent="." unique_id=1619286245]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactHitbox" unique_id=1758869006]
+shape = SubResource("RectangleShape2D_8xkb4")

@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" uid="uid://ch632k8uoot0m" path="res://scenes/arena.tscn" id="2_tbgi4"]
 [ext_resource type="PackedScene" uid="uid://c2e7domgi8rpr" path="res://scenes/entities/player.tscn" id="3_tefeu"]
 [ext_resource type="PackedScene" uid="uid://qcxmpd7dgyxo" path="res://scenes/ui/hud.tscn" id="4_o6xl0"]
+[ext_resource type="PackedScene" uid="uid://c3kul68m7qii2" path="res://scenes/ui/game_over.tscn" id="5_tbgi4"]
+[ext_resource type="PackedScene" uid="uid://di58d4ycju4wo" path="res://scenes/ui/supply_shop.tscn" id="6_tefeu"]
 
 [node name="Main" type="Node2D" unique_id=437997790]
 script = ExtResource("1_jyhfs")
@@ -23,3 +25,7 @@ color = Color(0.043137256, 0.0627451, 0.09019608, 1)
 position = Vector2(240, 132)
 
 [node name="HUD" parent="." unique_id=2041625178 instance=ExtResource("4_o6xl0")]
+
+[node name="GameOver" parent="." unique_id=560165236 instance=ExtResource("5_tbgi4")]
+
+[node name="SupplyShop" parent="." unique_id=1902081629 instance=ExtResource("6_tefeu")]

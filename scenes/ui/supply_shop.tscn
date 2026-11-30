@@ -1,0 +1,492 @@
+[gd_scene format=3 uid="uid://di58d4ycju4wo"]
+
+[ext_resource type="Script" uid="uid://d27xbr84n4ss7" path="res://scripts/supply_shop.gd" id="1_h4jha"]
+[ext_resource type="Texture2D" uid="uid://di8c7rnpeiqds" path="res://assets/sprites/icon_coin.png" id="2_lglv1"]
+[ext_resource type="Texture2D" uid="uid://dfrgph3n0ipmn" path="res://assets/sprites/shop_medkit.png" id="3_xi16m"]
+[ext_resource type="Texture2D" uid="uid://cqew1xhyxmffh" path="res://assets/sprites/pickup_bomb_up.png" id="4_jbcqd"]
+[ext_resource type="Texture2D" uid="uid://c0px1o6afktdk" path="res://assets/sprites/pickup_flame_up.png" id="5_cnrif"]
+[ext_resource type="Texture2D" uid="uid://0um8obqxnjq1" path="res://assets/sprites/pickup_speed_boots.png" id="6_i7m7j"]
+[ext_resource type="Texture2D" uid="uid://6a3us11vw6c" path="res://assets/sprites/shop_resupply.png" id="7_5kgkj"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2qqob"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.07450981, 0.105882354, 0.14901961, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.23921569, 0.32156864, 0.43137255, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+corner_detail = 5
+shadow_color = Color(0, 0, 0, 0.6666667)
+shadow_size = 18
+shadow_offset = Vector2(0, 8)
+
+[sub_resource type="LabelSettings" id="LabelSettings_fqa12"]
+font_size = 22
+font_color = Color(0.49411765, 0.9411765, 1, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_o4n7p"]
+font_size = 22
+font_color = Color(1, 0.81960785, 0.36078432, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rmg3k"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.101960786, 0.14117648, 0.2, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.19215687, 0.2627451, 0.36078432, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+corner_detail = 5
+
+[sub_resource type="LabelSettings" id="LabelSettings_snln0"]
+font_size = 14
+font_color = Color(0.94509804, 0.9607843, 0.9764706, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_ja5ek"]
+font_size = 12
+font_color = Color(0.5803922, 0.6509804, 0.7411765, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5f3nt"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.101960786, 0.14117648, 0.2, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.19215687, 0.2627451, 0.36078432, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+corner_detail = 5
+
+[sub_resource type="LabelSettings" id="LabelSettings_y1ntf"]
+font_size = 14
+font_color = Color(0.94509804, 0.9607843, 0.9764706, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_xqrb8"]
+font_size = 12
+font_color = Color(0.5803922, 0.6509804, 0.7411765, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mxwsu"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.101960786, 0.14117648, 0.2, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.19215687, 0.2627451, 0.36078432, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+corner_detail = 5
+
+[sub_resource type="LabelSettings" id="LabelSettings_30ybg"]
+font_size = 14
+font_color = Color(0.94509804, 0.9607843, 0.9764706, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_xesm6"]
+font_size = 12
+font_color = Color(0.5803922, 0.6509804, 0.7411765, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mhq6m"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.101960786, 0.14117648, 0.2, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.19215687, 0.2627451, 0.36078432, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+corner_detail = 5
+
+[sub_resource type="LabelSettings" id="LabelSettings_02l1c"]
+font_size = 14
+font_color = Color(0.94509804, 0.9607843, 0.9764706, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_881s6"]
+font_size = 12
+font_color = Color(0.5803922, 0.6509804, 0.7411765, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2nf25"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.101960786, 0.14117648, 0.2, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.19215687, 0.2627451, 0.36078432, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+corner_detail = 5
+
+[sub_resource type="LabelSettings" id="LabelSettings_cq5ox"]
+font_size = 13
+font_color = Color(0.94509804, 0.9607843, 0.9764706, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_7yakg"]
+font_size = 11
+font_color = Color(0.5803922, 0.6509804, 0.7411765, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_j4xbg"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.14117648, 0.22745098, 0.32156864, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9607843, 0.7411765, 0.2, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+corner_detail = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_eutan"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.1882353, 0.30588236, 0.43137255, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.8784314, 0.49019608, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+corner_detail = 5
+
+[node name="SupplyShop" type="CanvasLayer" unique_id=1902081629]
+process_mode = 3
+layer = 18
+visible = false
+script = ExtResource("1_h4jha")
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=1375213572]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02745098, 0.043137256, 0.06666667, 0.8)
+
+[node name="CenterBox" type="CenterContainer" parent="Backdrop" unique_id=960443138]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="ShopPanel" type="PanelContainer" parent="Backdrop/CenterBox" unique_id=242102540]
+custom_minimum_size = Vector2(876, 380)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_2qqob")
+
+[node name="Margin" type="MarginContainer" parent="Backdrop/CenterBox/ShopPanel" unique_id=1989776475]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="MainVBox" type="VBoxContainer" parent="Backdrop/CenterBox/ShopPanel/Margin" unique_id=474466704]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="HeaderRow" type="HBoxContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox" unique_id=1885206595]
+layout_mode = 2
+
+[node name="HeaderTitle" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/HeaderRow" unique_id=841524035]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "SUPPLY SHOP — STAGE CLEARED"
+label_settings = SubResource("LabelSettings_fqa12")
+
+[node name="CoinsBadge" type="HBoxContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/HeaderRow" unique_id=54272999]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CoinIcon" type="TextureRect" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/HeaderRow/CoinsBadge" unique_id=2085454242]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("2_lglv1")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CoinsValue" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/HeaderRow/CoinsBadge" unique_id=1179480597]
+layout_mode = 2
+text = "0"
+label_settings = SubResource("LabelSettings_o4n7p")
+
+[node name="CardsRow" type="HBoxContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox" unique_id=1516654033]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="CardMedkit" type="PanelContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow" unique_id=1462808857]
+custom_minimum_size = Vector2(156, 210)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_rmg3k")
+
+[node name="CardMargin" type="MarginContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardMedkit" unique_id=1239158337]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="CardVBox" type="VBoxContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardMedkit/CardMargin" unique_id=370179519]
+layout_mode = 2
+
+[node name="Icon" type="TextureRect" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardMedkit/CardMargin/CardVBox" unique_id=336649247]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("3_xi16m")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardMedkit/CardMargin/CardVBox" unique_id=1139561847]
+layout_mode = 2
+text = "Medkit"
+label_settings = SubResource("LabelSettings_snln0")
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardMedkit/CardMargin/CardVBox" unique_id=42854943]
+layout_mode = 2
+size_flags_vertical = 3
+text = "+1 Heart"
+label_settings = SubResource("LabelSettings_ja5ek")
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BuyButton" type="Button" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardMedkit/CardMargin/CardVBox" unique_id=536022904]
+custom_minimum_size = Vector2(120, 34)
+layout_mode = 2
+text = "40 Coins"
+
+[node name="CardBombUp" type="PanelContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow" unique_id=476432655]
+custom_minimum_size = Vector2(156, 210)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_5f3nt")
+
+[node name="CardMargin" type="MarginContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardBombUp" unique_id=1234548225]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="CardVBox" type="VBoxContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardBombUp/CardMargin" unique_id=1682681711]
+layout_mode = 2
+
+[node name="Icon" type="TextureRect" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardBombUp/CardMargin/CardVBox" unique_id=15607472]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("4_jbcqd")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardBombUp/CardMargin/CardVBox" unique_id=1410617285]
+layout_mode = 2
+text = "Bomb Up"
+label_settings = SubResource("LabelSettings_y1ntf")
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardBombUp/CardMargin/CardVBox" unique_id=415751864]
+layout_mode = 2
+size_flags_vertical = 3
+text = "+1 Max Bomb"
+label_settings = SubResource("LabelSettings_xqrb8")
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BuyButton" type="Button" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardBombUp/CardMargin/CardVBox" unique_id=1329541788]
+custom_minimum_size = Vector2(120, 34)
+layout_mode = 2
+text = "50 Coins"
+
+[node name="CardFlameUp" type="PanelContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow" unique_id=315752840]
+custom_minimum_size = Vector2(156, 210)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_mxwsu")
+
+[node name="CardMargin" type="MarginContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardFlameUp" unique_id=751876414]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="CardVBox" type="VBoxContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardFlameUp/CardMargin" unique_id=1775567924]
+layout_mode = 2
+
+[node name="Icon" type="TextureRect" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardFlameUp/CardMargin/CardVBox" unique_id=1201322540]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("5_cnrif")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardFlameUp/CardMargin/CardVBox" unique_id=2118035731]
+layout_mode = 2
+text = "Flame Up"
+label_settings = SubResource("LabelSettings_30ybg")
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardFlameUp/CardMargin/CardVBox" unique_id=293994940]
+layout_mode = 2
+size_flags_vertical = 3
+text = "+1 Blast Range"
+label_settings = SubResource("LabelSettings_xesm6")
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BuyButton" type="Button" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardFlameUp/CardMargin/CardVBox" unique_id=543744503]
+custom_minimum_size = Vector2(120, 34)
+layout_mode = 2
+text = "50 Coins"
+
+[node name="CardSpeed" type="PanelContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow" unique_id=488311090]
+custom_minimum_size = Vector2(156, 210)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_mhq6m")
+
+[node name="CardMargin" type="MarginContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardSpeed" unique_id=889594770]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="CardVBox" type="VBoxContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardSpeed/CardMargin" unique_id=736396391]
+layout_mode = 2
+
+[node name="Icon" type="TextureRect" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardSpeed/CardMargin/CardVBox" unique_id=1112512297]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("6_i7m7j")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardSpeed/CardMargin/CardVBox" unique_id=496702501]
+layout_mode = 2
+text = "Speed Boots"
+label_settings = SubResource("LabelSettings_02l1c")
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardSpeed/CardMargin/CardVBox" unique_id=1222649867]
+layout_mode = 2
+size_flags_vertical = 3
+text = "+25 Move Speed"
+label_settings = SubResource("LabelSettings_881s6")
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BuyButton" type="Button" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardSpeed/CardMargin/CardVBox" unique_id=1174579065]
+custom_minimum_size = Vector2(120, 34)
+layout_mode = 2
+text = "45 Coins"
+
+[node name="CardResupply" type="PanelContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow" unique_id=1787407727]
+custom_minimum_size = Vector2(156, 210)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_2nf25")
+
+[node name="CardMargin" type="MarginContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardResupply" unique_id=200665186]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="CardVBox" type="VBoxContainer" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardResupply/CardMargin" unique_id=425437175]
+layout_mode = 2
+
+[node name="Icon" type="TextureRect" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardResupply/CardMargin/CardVBox" unique_id=204745263]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("7_5kgkj")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardResupply/CardMargin/CardVBox" unique_id=1499685081]
+layout_mode = 2
+text = "Tactical Resupply"
+label_settings = SubResource("LabelSettings_cq5ox")
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardResupply/CardMargin/CardVBox" unique_id=399182200]
+layout_mode = 2
+size_flags_vertical = 3
+text = "+3 Special Ammo & +50% Ult"
+label_settings = SubResource("LabelSettings_7yakg")
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BuyButton" type="Button" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardResupply/CardMargin/CardVBox" unique_id=1450154810]
+custom_minimum_size = Vector2(120, 34)
+layout_mode = 2
+text = "35 Coins"
+
+[node name="ContinueButton" type="Button" parent="Backdrop/CenterBox/ShopPanel/Margin/MainVBox" unique_id=1126956731]
+custom_minimum_size = Vector2(280, 44)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_styles/normal = SubResource("StyleBoxFlat_j4xbg")
+theme_override_styles/hover = SubResource("StyleBoxFlat_eutan")
+text = "Continue to Next Stage"

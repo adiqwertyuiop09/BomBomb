@@ -3,6 +3,7 @@ extends Node2D
 
 signal brick_destroyed(cell: Vector2i)
 signal pickup_spawned(pickup: Pickup, cell: Vector2i)
+signal portal_spawned(portal: ExitPortal, cell: Vector2i)
 
 const GRID_WIDTH: int = 17
 const GRID_HEIGHT: int = 11
@@ -16,14 +17,16 @@ const ATLAS_PILLAR := Vector2i(3, 0)
 const ATLAS_CRACKED_BRICK := Vector2i(4, 0)
 
 const PICKUP_SCENE: PackedScene = preload("res://scenes/entities/pickup.tscn")
+const EXIT_PORTAL_SCENE: PackedScene = preload("res://scenes/entities/exit_portal.tscn")
 
+const PLAYER_START_CELL := Vector2i(1, 1)
 const SAFE_SPAWN_CELLS: Array[Vector2i] = [
 	Vector2i(1, 1),
 	Vector2i(2, 1),
 	Vector2i(1, 2),
 ]
 
-@export_range(0.0, 1.0, 0.05) var brick_fill_ratio: float = 0.55
+@export_range(0.0, 1.0, 0.05) var brick_fill_ratio: float = 0.48
 @export var randomize_on_ready: bool = true
 @export var fixed_seed: int = 0
 
@@ -33,9 +36,12 @@ const SAFE_SPAWN_CELLS: Array[Vector2i] = [
 @export_range(0.0, 1.0, 0.01) var flame_up_drop_chance: float = 0.10
 @export_range(0.0, 1.0, 0.01) var speed_boots_drop_chance: float = 0.08
 
+var exit_portal: ExitPortal = null
+var portal_cell := Vector2i(-1, -1)
 var _drop_rng := RandomNumberGenerator.new()
 
 @onready var floor_layer: TileMapLayer = $FloorLayer
+@onready var portal_container: Node2D = $PortalContainer
 @onready var tile_map_layer: TileMapLayer = $TileMapLayer
 @onready var pickups_container: Node2D = $Pickups
 @onready var player_spawn: Marker2D = $PlayerSpawn
@@ -48,7 +54,7 @@ func _ready() -> void:
 		_drop_rng.randomize()
 
 	_ensure_tileset_physics()
-	if randomize_on_ready:
+	if randomize_on_ready and get_parent() == get_tree().root:
 		generate_arena()
 
 
@@ -65,10 +71,12 @@ func generate_arena() -> void:
 	if floor_layer != null:
 		floor_layer.clear()
 	tile_map_layer.clear()
+	clear_pickups()
+	_clear_portal()
 
-	if pickups_container != null:
-		for child in pickups_container.get_children():
-			child.queue_free()
+	var brick_cells: Array[Vector2i] = []
+	var far_brick_cells: Array[Vector2i] = []
+	var far_open_cells: Array[Vector2i] = []
 
 	for y in range(GRID_HEIGHT):
 		for x in range(GRID_WIDTH):
@@ -76,7 +84,7 @@ func generate_arena() -> void:
 			if floor_layer != null:
 				floor_layer.set_cell(cell, SOURCE_ID, _floor_atlas_for_cell(cell))
 
-			if _is_outer_border(cell):
+			if is_outer_border_cell(cell):
 				tile_map_layer.set_cell(cell, SOURCE_ID, ATLAS_BORDER_WALL)
 			elif _is_interior_pillar(cell):
 				tile_map_layer.set_cell(cell, SOURCE_ID, ATLAS_PILLAR)
@@ -84,6 +92,68 @@ func generate_arena() -> void:
 				continue
 			elif rng.randf() < brick_fill_ratio:
 				tile_map_layer.set_cell(cell, SOURCE_ID, ATLAS_CRACKED_BRICK)
+				brick_cells.append(cell)
+				if _tile_distance_from_spawn(cell) >= 4.0:
+					far_brick_cells.append(cell)
+			else:
+				if _tile_distance_from_spawn(cell) >= 4.0:
+					far_open_cells.append(cell)
+
+	while far_open_cells.size() < 16 and far_brick_cells.size() > 4:
+		var idx: int = rng.randi_range(0, far_brick_cells.size() - 1)
+		var freed_cell: Vector2i = far_brick_cells[idx]
+		far_brick_cells.remove_at(idx)
+		brick_cells.erase(freed_cell)
+		tile_map_layer.erase_cell(freed_cell)
+		far_open_cells.append(freed_cell)
+
+	if far_brick_cells.is_empty():
+		var fallback_cell := Vector2i(5, 1)
+		tile_map_layer.set_cell(fallback_cell, SOURCE_ID, ATLAS_CRACKED_BRICK)
+		far_brick_cells.append(fallback_cell)
+		brick_cells.append(fallback_cell)
+
+	portal_cell = far_brick_cells[rng.randi_range(0, far_brick_cells.size() - 1)]
+	_spawn_hidden_portal(portal_cell)
+
+
+func get_valid_zombie_spawn_cells(count: int, min_tile_distance: float = 4.0) -> Array[Vector2i]:
+	var candidates: Array[Vector2i] = []
+	for y in range(1, GRID_HEIGHT - 1):
+		for x in range(1, GRID_WIDTH - 1):
+			var cell := Vector2i(x, y)
+			if cell in SAFE_SPAWN_CELLS or is_cell_solid(cell):
+				continue
+			if _tile_distance_from_spawn(cell) >= min_tile_distance:
+				candidates.append(cell)
+
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for i in range(candidates.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: Vector2i = candidates[i]
+		candidates[i] = candidates[j]
+		candidates[j] = tmp
+
+	var chosen: Array[Vector2i] = []
+	if candidates.is_empty():
+		return chosen
+
+	for idx in range(count):
+		chosen.append(candidates[idx % candidates.size()])
+	return chosen
+
+
+func clear_pickups() -> void:
+	if pickups_container == null:
+		return
+	for child in pickups_container.get_children():
+		child.queue_free()
+
+
+func set_portal_unlocked(unlocked: bool) -> void:
+	if exit_portal != null and is_instance_valid(exit_portal):
+		exit_portal.set_unlocked(unlocked)
 
 
 func grid_to_local(cell: Vector2i) -> Vector2:
@@ -112,11 +182,15 @@ func world_to_grid(world_pos: Vector2) -> Vector2i:
 func get_player_spawn_world_position() -> Vector2:
 	if player_spawn != null:
 		return player_spawn.global_position
-	return grid_to_world(Vector2i(1, 1))
+	return grid_to_world(PLAYER_START_CELL)
 
 
 func is_cell_in_bounds(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.x < GRID_WIDTH and cell.y >= 0 and cell.y < GRID_HEIGHT
+
+
+func is_outer_border_cell(cell: Vector2i) -> bool:
+	return cell.x <= 0 or cell.x >= GRID_WIDTH - 1 or cell.y <= 0 or cell.y >= GRID_HEIGHT - 1
 
 
 func is_cell_indestructible(cell: Vector2i) -> bool:
@@ -144,9 +218,36 @@ func destroy_brick_at(cell: Vector2i) -> bool:
 	if not is_cell_destructible(cell):
 		return false
 	tile_map_layer.erase_cell(cell)
+	GameState.add_ultimate_charge(3.0)
 	brick_destroyed.emit(cell)
-	_roll_and_spawn_drop(cell)
+	if cell != portal_cell:
+		_roll_and_spawn_drop(cell)
 	return true
+
+
+func _spawn_hidden_portal(cell: Vector2i) -> void:
+	if EXIT_PORTAL_SCENE == null:
+		return
+	var portal := EXIT_PORTAL_SCENE.instantiate() as ExitPortal
+	if portal == null:
+		return
+	var parent_node: Node = portal_container if portal_container != null else self
+	parent_node.add_child(portal)
+	portal.setup(cell, grid_to_world(cell), false)
+	exit_portal = portal
+	portal_spawned.emit(portal, cell)
+
+
+func _clear_portal() -> void:
+	exit_portal = null
+	portal_cell = Vector2i(-1, -1)
+	if portal_container != null:
+		for child in portal_container.get_children():
+			child.queue_free()
+
+
+func _tile_distance_from_spawn(cell: Vector2i) -> float:
+	return Vector2(cell - PLAYER_START_CELL).length()
 
 
 func _roll_and_spawn_drop(cell: Vector2i) -> void:
@@ -183,12 +284,8 @@ func _spawn_pickup_deferred(pickup_type_int: int, cell: Vector2i) -> void:
 	pickup_spawned.emit(pickup, cell)
 
 
-func _is_outer_border(cell: Vector2i) -> bool:
-	return cell.x == 0 or cell.x == GRID_WIDTH - 1 or cell.y == 0 or cell.y == GRID_HEIGHT - 1
-
-
 func _is_interior_pillar(cell: Vector2i) -> bool:
-	if _is_outer_border(cell):
+	if is_outer_border_cell(cell):
 		return false
 	return cell.x % 2 == 0 and cell.y % 2 == 0
 

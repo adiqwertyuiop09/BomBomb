@@ -1,0 +1,368 @@
+extends Node
+
+signal stage_changed(current_stage: int)
+signal coins_changed(coins: int)
+signal hp_changed(hp: int, max_hp: int)
+signal xp_changed(level: int, xp: int, xp_to_next_level: int)
+signal leveled_up(new_level: int)
+signal bomb_stats_changed(max_bombs: int, blast_range: int)
+signal move_speed_changed(move_speed: float)
+signal unlocked_bomb_slots_changed(slots: Array[int])
+signal bomb_ammo_changed(slot_number: int, ammo: int)
+signal bomb_slot_depleted(slot_number: int)
+signal ultimate_charge_changed(charge: float)
+signal run_reset
+
+enum BombType {
+	CLASSIC = 1,
+	SPIKE = 2,
+	FROST = 3,
+	NAPALM = 4,
+	REMOTE_C4 = 5,
+}
+
+const SAVE_PATH: String = "user://save.cfg"
+const MAX_STAGE: int = 10
+const DEFAULT_MAX_HP: int = 3
+const BASE_XP_TO_NEXT: int = 100
+const DEFAULT_MAX_BOMBS: int = 1
+const DEFAULT_BLAST_RANGE: int = 2
+const DEFAULT_MOVE_SPEED: float = 200.0
+
+const MAX_BOMBS_CAP: int = 6
+const MAX_BLAST_RANGE_CAP: int = 7
+const MAX_MOVE_SPEED_CAP: float = 325.0
+const OVER_CAP_COIN_BONUS: int = 15
+
+const LEVEL_UNLOCK_TABLE: Dictionary = {
+	2: {"slot": 2, "ammo": 5},
+	3: {"slot": 3, "ammo": 4},
+	4: {"slot": 4, "ammo": 3},
+	5: {"slot": 5, "ammo": 3},
+}
+
+var highest_stage_cleared: int = 0
+var max_hp: int = DEFAULT_MAX_HP
+
+var current_stage: int = 1:
+	set(value):
+		var clamped: int = clampi(value, 1, MAX_STAGE)
+		if current_stage != clamped:
+			current_stage = clamped
+			stage_changed.emit(current_stage)
+
+var coins: int = 0:
+	set(value):
+		var clamped: int = maxi(0, value)
+		if coins != clamped:
+			coins = clamped
+			coins_changed.emit(coins)
+
+var hp: int = DEFAULT_MAX_HP:
+	set(value):
+		var clamped: int = clampi(value, 0, max_hp)
+		if hp != clamped:
+			hp = clamped
+			hp_changed.emit(hp, max_hp)
+
+var level: int = 1
+var xp: int = 0
+var xp_to_next_level: int = BASE_XP_TO_NEXT
+
+var max_bombs: int = DEFAULT_MAX_BOMBS:
+	set(value):
+		var clamped: int = clampi(value, 1, MAX_BOMBS_CAP)
+		if max_bombs != clamped:
+			max_bombs = clamped
+			bomb_stats_changed.emit(max_bombs, blast_range)
+
+var blast_range: int = DEFAULT_BLAST_RANGE:
+	set(value):
+		var clamped: int = clampi(value, 1, MAX_BLAST_RANGE_CAP)
+		if blast_range != clamped:
+			blast_range = clamped
+			bomb_stats_changed.emit(max_bombs, blast_range)
+
+var move_speed: float = DEFAULT_MOVE_SPEED:
+	set(value):
+		var clamped: float = clampf(value, 50.0, MAX_MOVE_SPEED_CAP)
+		if not is_equal_approx(move_speed, clamped):
+			move_speed = clamped
+			move_speed_changed.emit(move_speed)
+
+var unlocked_bomb_slots: Array[int] = [1]
+var bomb_ammo: Dictionary = {
+	2: 0,
+	3: 0,
+	4: 0,
+	5: 0,
+}
+
+var ultimate_charge: float = 0.0:
+	set(value):
+		var clamped: float = clampf(value, 0.0, 100.0)
+		if not is_equal_approx(ultimate_charge, clamped):
+			ultimate_charge = clamped
+			ultimate_charge_changed.emit(ultimate_charge)
+
+
+func _ready() -> void:
+	_load_meta_only()
+
+
+func reset_run() -> void:
+	max_hp = DEFAULT_MAX_HP
+	current_stage = 1
+	coins = 0
+	hp = DEFAULT_MAX_HP
+	level = 1
+	xp = 0
+	xp_to_next_level = BASE_XP_TO_NEXT
+	max_bombs = DEFAULT_MAX_BOMBS
+	blast_range = DEFAULT_BLAST_RANGE
+	move_speed = DEFAULT_MOVE_SPEED
+	unlocked_bomb_slots = [1]
+	bomb_ammo = {2: 0, 3: 0, 4: 0, 5: 0}
+	ultimate_charge = 0.0
+
+	_write_meta_cleared_run()
+	_emit_all_state_signals()
+	run_reset.emit()
+
+
+func save_run() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)
+	cfg.set_value("meta", "highest_stage_cleared", highest_stage_cleared)
+	cfg.set_value("meta", "has_active_run", true)
+
+	cfg.set_value("checkpoint", "current_stage", current_stage)
+	cfg.set_value("checkpoint", "coins", coins)
+	cfg.set_value("checkpoint", "hp", hp)
+	cfg.set_value("checkpoint", "max_hp", max_hp)
+	cfg.set_value("checkpoint", "level", level)
+	cfg.set_value("checkpoint", "xp", xp)
+	cfg.set_value("checkpoint", "xp_to_next_level", xp_to_next_level)
+	cfg.set_value("checkpoint", "max_bombs", max_bombs)
+	cfg.set_value("checkpoint", "blast_range", blast_range)
+	cfg.set_value("checkpoint", "move_speed", move_speed)
+	cfg.set_value("checkpoint", "unlocked_bomb_slots", unlocked_bomb_slots.duplicate())
+	cfg.set_value("checkpoint", "bomb_ammo", bomb_ammo.duplicate())
+	cfg.set_value("checkpoint", "ultimate_charge", ultimate_charge)
+	cfg.save(SAVE_PATH)
+
+
+func has_saved_run() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return false
+	return bool(cfg.get_value("meta", "has_active_run", false))
+
+
+func load_run() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return false
+	highest_stage_cleared = maxi(highest_stage_cleared, int(cfg.get_value("meta", "highest_stage_cleared", 0)))
+	if not bool(cfg.get_value("meta", "has_active_run", false)):
+		return false
+
+	max_hp = maxi(1, int(cfg.get_value("checkpoint", "max_hp", DEFAULT_MAX_HP)))
+	current_stage = clampi(int(cfg.get_value("checkpoint", "current_stage", 1)), 1, MAX_STAGE)
+	coins = maxi(0, int(cfg.get_value("checkpoint", "coins", 0)))
+	hp = clampi(int(cfg.get_value("checkpoint", "hp", max_hp)), 0, max_hp)
+	level = maxi(1, int(cfg.get_value("checkpoint", "level", 1)))
+	xp = maxi(0, int(cfg.get_value("checkpoint", "xp", 0)))
+	xp_to_next_level = maxi(50, int(cfg.get_value("checkpoint", "xp_to_next_level", BASE_XP_TO_NEXT)))
+	max_bombs = clampi(int(cfg.get_value("checkpoint", "max_bombs", DEFAULT_MAX_BOMBS)), 1, MAX_BOMBS_CAP)
+	blast_range = clampi(int(cfg.get_value("checkpoint", "blast_range", DEFAULT_BLAST_RANGE)), 1, MAX_BLAST_RANGE_CAP)
+	move_speed = clampf(float(cfg.get_value("checkpoint", "move_speed", DEFAULT_MOVE_SPEED)), 50.0, MAX_MOVE_SPEED_CAP)
+
+	var saved_slots: Variant = cfg.get_value("checkpoint", "unlocked_bomb_slots", [1])
+	unlocked_bomb_slots = [1]
+	if saved_slots is Array:
+		for s in saved_slots:
+			var slot_int: int = int(s)
+			if slot_int >= 1 and slot_int <= 5 and slot_int not in unlocked_bomb_slots:
+				unlocked_bomb_slots.append(slot_int)
+	unlocked_bomb_slots.sort()
+
+	var saved_ammo: Variant = cfg.get_value("checkpoint", "bomb_ammo", {})
+	bomb_ammo = {2: 0, 3: 0, 4: 0, 5: 0}
+	if saved_ammo is Dictionary:
+		for k in [2, 3, 4, 5]:
+			if (saved_ammo as Dictionary).has(k):
+				bomb_ammo[k] = maxi(0, int((saved_ammo as Dictionary)[k]))
+			elif (saved_ammo as Dictionary).has(str(k)):
+				bomb_ammo[k] = maxi(0, int((saved_ammo as Dictionary)[str(k)]))
+
+	ultimate_charge = clampf(float(cfg.get_value("checkpoint", "ultimate_charge", 0.0)), 0.0, 100.0)
+	_emit_all_state_signals()
+	return true
+
+
+func record_stage_cleared(stage_num: int) -> void:
+	highest_stage_cleared = maxi(highest_stage_cleared, stage_num)
+
+
+func add_coins(amount: int) -> void:
+	if amount == 0:
+		return
+	coins = maxi(0, coins + amount)
+
+
+func spend_coins(cost: int) -> bool:
+	if cost <= 0:
+		return true
+	if coins < cost:
+		return false
+	coins -= cost
+	return true
+
+
+func grant_bomb_up() -> bool:
+	if max_bombs >= MAX_BOMBS_CAP:
+		add_coins(OVER_CAP_COIN_BONUS)
+		return false
+	max_bombs += 1
+	return true
+
+
+func grant_flame_up() -> bool:
+	if blast_range >= MAX_BLAST_RANGE_CAP:
+		add_coins(OVER_CAP_COIN_BONUS)
+		return false
+	blast_range += 1
+	return true
+
+
+func grant_speed_boots() -> bool:
+	if move_speed >= MAX_MOVE_SPEED_CAP - 0.01:
+		add_coins(OVER_CAP_COIN_BONUS)
+		return false
+	move_speed = minf(MAX_MOVE_SPEED_CAP, move_speed + 25.0)
+	return true
+
+
+func add_xp(amount: int) -> void:
+	if amount <= 0:
+		return
+	xp += amount
+	while xp >= xp_to_next_level:
+		xp -= xp_to_next_level
+		level += 1
+		xp_to_next_level = maxi(50, roundi(float(xp_to_next_level) * 1.35))
+		_apply_level_unlocks(level)
+		leveled_up.emit(level)
+	xp_changed.emit(level, xp, xp_to_next_level)
+
+
+func get_xp_percent() -> float:
+	return (float(xp) / float(maxi(1, xp_to_next_level))) * 100.0
+
+
+func unlock_bomb_slot(slot_number: int, starter_ammo: int = 0) -> void:
+	if slot_number < 1 or slot_number > 5:
+		return
+	var newly_unlocked: bool = false
+	if slot_number not in unlocked_bomb_slots:
+		unlocked_bomb_slots.append(slot_number)
+		unlocked_bomb_slots.sort()
+		newly_unlocked = true
+		unlocked_bomb_slots_changed.emit(unlocked_bomb_slots)
+	if slot_number >= 2 and starter_ammo > 0:
+		add_bomb_ammo(slot_number, starter_ammo)
+	elif newly_unlocked and slot_number >= 2:
+		bomb_ammo_changed.emit(slot_number, get_bomb_ammo(slot_number))
+
+
+func is_bomb_slot_unlocked(slot_number: int) -> bool:
+	return slot_number in unlocked_bomb_slots
+
+
+func get_bomb_ammo(slot_number: int) -> int:
+	if slot_number <= 1:
+		return -1
+	return maxi(0, int(bomb_ammo.get(slot_number, 0)))
+
+
+func add_bomb_ammo(slot_number: int, delta_ammo: int) -> void:
+	if slot_number < 2 or slot_number > 5 or delta_ammo == 0:
+		return
+	var updated: int = maxi(0, get_bomb_ammo(slot_number) + delta_ammo)
+	bomb_ammo[slot_number] = updated
+	bomb_ammo_changed.emit(slot_number, updated)
+
+
+func can_use_bomb_slot(slot_number: int) -> bool:
+	if slot_number == 1:
+		return true
+	return is_bomb_slot_unlocked(slot_number) and get_bomb_ammo(slot_number) > 0
+
+
+func consume_bomb_ammo(slot_number: int) -> bool:
+	if slot_number == 1:
+		return true
+	if not can_use_bomb_slot(slot_number):
+		return false
+	var remaining: int = maxi(0, get_bomb_ammo(slot_number) - 1)
+	bomb_ammo[slot_number] = remaining
+	bomb_ammo_changed.emit(slot_number, remaining)
+	if remaining == 0:
+		bomb_slot_depleted.emit(slot_number)
+	return true
+
+
+var suppress_ultimate_gain: bool = false
+
+func add_ultimate_charge(amount: float) -> void:
+	if amount <= 0.0 or suppress_ultimate_gain:
+		return
+	ultimate_charge = clampf(ultimate_charge + amount, 0.0, 100.0)
+
+
+func consume_ultimate() -> bool:
+	if ultimate_charge < 100.0 - 0.001:
+		return false
+	ultimate_charge = 0.0
+	return true
+
+
+func resupply_tactical(ammo_per_slot: int = 3, ult_bonus: float = 50.0) -> void:
+	for slot_num in unlocked_bomb_slots:
+		if slot_num >= 2 and slot_num <= 5:
+			add_bomb_ammo(slot_num, ammo_per_slot)
+	add_ultimate_charge(ult_bonus)
+
+
+func _apply_level_unlocks(new_level: int) -> void:
+	if LEVEL_UNLOCK_TABLE.has(new_level):
+		var info: Dictionary = LEVEL_UNLOCK_TABLE[new_level]
+		unlock_bomb_slot(int(info["slot"]), int(info["ammo"]))
+
+
+func _load_meta_only() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK:
+		highest_stage_cleared = maxi(0, int(cfg.get_value("meta", "highest_stage_cleared", 0)))
+
+
+func _write_meta_cleared_run() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)
+	cfg.set_value("meta", "highest_stage_cleared", highest_stage_cleared)
+	cfg.set_value("meta", "has_active_run", false)
+	cfg.save(SAVE_PATH)
+
+
+func _emit_all_state_signals() -> void:
+	stage_changed.emit(current_stage)
+	coins_changed.emit(coins)
+	hp_changed.emit(hp, max_hp)
+	xp_changed.emit(level, xp, xp_to_next_level)
+	bomb_stats_changed.emit(max_bombs, blast_range)
+	move_speed_changed.emit(move_speed)
+	unlocked_bomb_slots_changed.emit(unlocked_bomb_slots)
+	for slot_num in [2, 3, 4, 5]:
+		bomb_ammo_changed.emit(slot_num, get_bomb_ammo(slot_num))
+	ultimate_charge_changed.emit(ultimate_charge)

@@ -10,6 +10,7 @@
 [ext_resource type="Texture2D" uid="uid://mbilpbcxc1rg" path="res://assets/sprites/bomb_frost.png" id="7_gonto"]
 [ext_resource type="Texture2D" uid="uid://4g71pci5iuef" path="res://assets/sprites/bomb_napalm.png" id="8_cwdlq"]
 [ext_resource type="Texture2D" uid="uid://bxrv3oybv5k0a" path="res://assets/sprites/bomb_remote.png" id="9_o6xly"]
+[ext_resource type="Texture2D" uid="uid://dveq7tmkqkpjl" path="res://assets/sprites/icon_nuke.png" id="11_mj13f"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_we3sy"]
 content_margin_left = 20.0
@@ -207,6 +208,52 @@ corner_radius_bottom_right = 5
 corner_radius_bottom_left = 5
 corner_detail = 5
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0h1do"]
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+bg_color = Color(0.09803922, 0.13333334, 0.1882353, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.23921569, 0.30980393, 0.40784314, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+corner_detail = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4d46k"]
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(0.043137256, 0.0627451, 0.09019608, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.1764706, 0.23921569, 0.32156864, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+corner_detail = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_erw67"]
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(1, 0.8235294, 0.1882353, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+corner_detail = 6
+
 [node name="HUD" type="CanvasLayer" unique_id=2041625178]
 layer = 10
 script = ExtResource("1_4jqwt")
@@ -357,15 +404,15 @@ text = "0"
 label_settings = SubResource("LabelSettings_0h1do")
 
 [node name="BottomHotbar" type="PanelContainer" parent="Overlay" unique_id=1569966416]
-custom_minimum_size = Vector2(620, 60)
+custom_minimum_size = Vector2(758, 60)
 layout_mode = 0
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -310.0
+offset_left = -379.0
 offset_top = -60.0
-offset_right = 310.0
+offset_right = 379.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_qmm8d")
 
 [node name="SlotsRow" type="HBoxContainer" parent="Overlay/BottomHotbar" unique_id=26051057]
@@ -537,3 +584,46 @@ text = "[5]"
 [node name="NameLabel" type="Label" parent="Overlay/BottomHotbar/SlotsRow/Slot5/SlotContent/TextCol" unique_id=2147468149]
 layout_mode = 2
 text = "Remote C4"
+
+[node name="UltimateSlot" type="PanelContainer" parent="Overlay/BottomHotbar/SlotsRow" unique_id=1359462153]
+custom_minimum_size = Vector2(126, 50)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_0h1do")
+
+[node name="SlotContent" type="HBoxContainer" parent="Overlay/BottomHotbar/SlotsRow/UltimateSlot" unique_id=82093268]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="NukeIcon" type="TextureRect" parent="Overlay/BottomHotbar/SlotsRow/UltimateSlot/SlotContent" unique_id=1134368844]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("11_mj13f")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TextCol" type="VBoxContainer" parent="Overlay/BottomHotbar/SlotsRow/UltimateSlot/SlotContent" unique_id=1176768424]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 3
+alignment = 1
+
+[node name="KeyLabel" type="Label" parent="Overlay/BottomHotbar/SlotsRow/UltimateSlot/SlotContent/TextCol" unique_id=1237879495]
+layout_mode = 2
+text = "[R] 0%"
+
+[node name="ChargeBar" type="ProgressBar" parent="Overlay/BottomHotbar/SlotsRow/UltimateSlot/SlotContent/TextCol" unique_id=1556162276]
+custom_minimum_size = Vector2(68, 9)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_4d46k")
+theme_override_styles/fill = SubResource("StyleBoxFlat_erw67")
+show_percentage = false
+
+[node name="ScreenFlash" type="ColorRect" parent="Overlay" unique_id=1146578625]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(1, 1, 1, 0)

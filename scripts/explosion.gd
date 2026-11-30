@@ -4,12 +4,21 @@ extends Area2D
 const TEX_CENTER: Texture2D = preload("res://assets/sprites/explosion_center.png")
 const TEX_BEAM: Texture2D = preload("res://assets/sprites/explosion_beam.png")
 const TEX_END: Texture2D = preload("res://assets/sprites/explosion_end.png")
+const TEX_NUKE_TILE: Texture2D = preload("res://assets/sprites/nuke_blast_tile.png")
+const NAPALM_FIRE_SCENE: PackedScene = preload("res://scenes/entities/napalm_fire.tscn")
+
 const HITBOX_SIZE := Vector2(38.0, 38.0)
+const NUKE_HITBOX_SIZE := Vector2(44.0, 44.0)
 
 @export var duration: float = 0.42
 @export var active_damage_duration: float = 0.30
 
+var bomb_type: int = GameState.BombType.CLASSIC
+var _is_tactical_nuke: bool = false
+var _player_immune: bool = false
+var _damage_amount: int = 1
 var _elapsed: float = 0.0
+var _base_tint := Color.WHITE
 
 @onready var visuals_root: Node2D = $Visuals
 
@@ -18,12 +27,31 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 
 
-func execute_blast(origin_cell: Vector2i, blast_range: int, arena: Arena, planted_bombs: Dictionary) -> void:
+func execute_blast(
+	origin_cell: Vector2i,
+	blast_range: int,
+	arena: Arena,
+	planted_bombs: Dictionary,
+	bomb_type_id: int = GameState.BombType.CLASSIC,
+	entities_container: Node = null
+) -> void:
 	if arena == null:
 		return
 
+	bomb_type = bomb_type_id
+	_is_tactical_nuke = false
+	_player_immune = false
+	_damage_amount = 1
+	_base_tint = _tint_for_bomb_type(bomb_type)
+
 	global_position = arena.grid_to_world(origin_cell)
-	_add_flame_segment(Vector2.ZERO, TEX_CENTER, 0.0, true)
+	_add_flame_segment(Vector2.ZERO, TEX_CENTER, 0.0, true, HITBOX_SIZE)
+
+	var napalm_cells: Array[Vector2i] = []
+	if bomb_type == GameState.BombType.NAPALM:
+		napalm_cells.append(origin_cell)
+
+	var pierces_bricks: bool = (bomb_type == GameState.BombType.SPIKE)
 
 	var dirs: Array[Dictionary] = [
 		{"vec": Vector2i.RIGHT, "rot": 0.0},
@@ -48,9 +76,12 @@ func execute_blast(origin_cell: Vector2i, blast_range: int, arena: Arena, plante
 			)
 
 			if arena.is_cell_destructible(cell):
-				_add_flame_segment(local_offset, TEX_END, rot, false)
 				arena.destroy_brick_at(cell)
-				break
+				if not pierces_bricks:
+					_add_flame_segment(local_offset, TEX_END, rot, false, HITBOX_SIZE)
+					if bomb_type == GameState.BombType.NAPALM:
+						napalm_cells.append(cell)
+					break
 
 			if planted_bombs.has(cell):
 				var other_bomb := planted_bombs[cell] as Bomb
@@ -63,7 +94,57 @@ func execute_blast(origin_cell: Vector2i, blast_range: int, arena: Arena, plante
 				or not arena.is_cell_in_bounds(next_cell)
 				or arena.is_cell_indestructible(next_cell)
 			)
-			_add_flame_segment(local_offset, TEX_END if is_tip else TEX_BEAM, rot, true)
+			_add_flame_segment(local_offset, TEX_END if is_tip else TEX_BEAM, rot, true, HITBOX_SIZE)
+			if bomb_type == GameState.BombType.NAPALM:
+				napalm_cells.append(cell)
+
+	if bomb_type == GameState.BombType.NAPALM and NAPALM_FIRE_SCENE != null:
+		var host: Node = entities_container if entities_container != null else get_parent()
+		if host != null:
+			for fire_cell in napalm_cells:
+				var fire := NAPALM_FIRE_SCENE.instantiate() as NapalmFire
+				if fire != null:
+					host.add_child(fire)
+					fire.global_position = arena.grid_to_world(fire_cell)
+
+
+func execute_tactical_nuke(origin_cell: Vector2i, arena: Arena, planted_bombs: Dictionary) -> void:
+	if arena == null:
+		return
+
+	_is_tactical_nuke = true
+	_player_immune = true
+	_damage_amount = 3
+	duration = 0.55
+	active_damage_duration = 0.38
+	_base_tint = Color(1.25, 1.18, 0.85, 1.0)
+
+	global_position = arena.grid_to_world(origin_cell)
+
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var cell := origin_cell + Vector2i(dx, dy)
+			if not arena.is_cell_in_bounds(cell) or arena.is_outer_border_cell(cell):
+				continue
+
+			if arena.is_cell_destructible(cell):
+				GameState.suppress_ultimate_gain = true
+				arena.destroy_brick_at(cell)
+				GameState.suppress_ultimate_gain = false
+
+			if planted_bombs.has(cell):
+				var other_bomb := planted_bombs[cell] as Bomb
+				if other_bomb != null and is_instance_valid(other_bomb):
+					other_bomb.trigger_chain_detonation()
+
+			if arena.is_cell_indestructible(cell):
+				continue
+
+			var local_offset := Vector2(
+				float(dx * Arena.TILE_SIZE),
+				float(dy * Arena.TILE_SIZE)
+			)
+			_add_flame_segment(local_offset, TEX_NUKE_TILE, 0.0, true, NUKE_HITBOX_SIZE)
 
 
 func _physics_process(_delta: float) -> void:
@@ -79,19 +160,26 @@ func _process(delta: float) -> void:
 			var t_in: float = _elapsed / 0.07
 			var s: float = lerpf(0.78, 1.0, t_in)
 			visuals_root.scale = Vector2(s, s)
-		elif _elapsed < 0.26:
+			visuals_root.modulate = _base_tint
+		elif _elapsed < duration * 0.62:
 			visuals_root.scale = Vector2.ONE
 			var flicker: float = 0.9 + 0.1 * sin(_elapsed * 55.0)
-			visuals_root.modulate = Color(1.0, flicker, flicker * 0.95, 1.0)
+			visuals_root.modulate = Color(
+				_base_tint.r * flicker,
+				_base_tint.g * flicker,
+				_base_tint.b,
+				1.0
+			)
 		else:
-			var fade: float = 1.0 - clampf((_elapsed - 0.26) / maxf(0.01, duration - 0.26), 0.0, 1.0)
-			visuals_root.modulate = Color(1.0, 0.75, 0.55, fade)
+			var fade_start: float = duration * 0.62
+			var fade: float = 1.0 - clampf((_elapsed - fade_start) / maxf(0.01, duration - fade_start), 0.0, 1.0)
+			visuals_root.modulate = Color(_base_tint.r, _base_tint.g * 0.85, _base_tint.b * 0.8, fade)
 
 	if _elapsed >= duration:
 		queue_free()
 
 
-func _add_flame_segment(local_offset: Vector2, tex: Texture2D, rot: float, include_hitbox: bool) -> void:
+func _add_flame_segment(local_offset: Vector2, tex: Texture2D, rot: float, include_hitbox: bool, box_size: Vector2) -> void:
 	var spr := Sprite2D.new()
 	spr.texture = tex
 	spr.position = local_offset
@@ -104,7 +192,7 @@ func _add_flame_segment(local_offset: Vector2, tex: Texture2D, rot: float, inclu
 	if include_hitbox:
 		var col := CollisionShape2D.new()
 		var rect := RectangleShape2D.new()
-		rect.size = HITBOX_SIZE
+		rect.size = box_size
 		col.shape = rect
 		col.position = local_offset
 		col.set_deferred("disabled", false)
@@ -119,5 +207,32 @@ func _on_body_entered(body: Node2D) -> void:
 func _damage_body_if_applicable(body: Node2D) -> void:
 	if body == null:
 		return
+	if _player_immune and body.is_in_group("player"):
+		return
+	if body is Zombie:
+		var z := body as Zombie
+		var is_frost_blast: bool = (bomb_type == GameState.BombType.FROST and not _is_tactical_nuke)
+		if is_frost_blast:
+			z.apply_freeze(3.0)
+		if _is_tactical_nuke:
+			GameState.suppress_ultimate_gain = true
+		z.take_damage(_damage_amount, is_frost_blast)
+		if _is_tactical_nuke:
+			GameState.suppress_ultimate_gain = false
+		return
 	if body.has_method("take_damage"):
-		body.call("take_damage", 1)
+		body.call("take_damage", _damage_amount)
+
+
+static func _tint_for_bomb_type(type_id: int) -> Color:
+	match type_id:
+		GameState.BombType.SPIKE:
+			return Color(1.22, 0.72, 0.76, 1.0)
+		GameState.BombType.FROST:
+			return Color(0.45, 0.96, 1.45, 1.0)
+		GameState.BombType.NAPALM:
+			return Color(1.25, 0.78, 0.55, 1.0)
+		GameState.BombType.REMOTE_C4:
+			return Color(1.15, 0.95, 0.75, 1.0)
+		_:
+			return Color.WHITE

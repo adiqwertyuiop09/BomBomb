@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="ZombieData" format=3 uid="uid://dn4ei6u262v50"]
+
+[ext_resource type="Script" uid="uid://d2s44t2md11ie" path="res://scripts/resources/zombie_data.gd" id="1_1clxk"]
+[ext_resource type="Texture2D" uid="uid://bmm3yyqx8qgwe" path="res://assets/sprites/zombie_shambler.png" id="2_p3rrs"]
+
+[resource]
+script = ExtResource("1_1clxk")
+texture = ExtResource("2_p3rrs")

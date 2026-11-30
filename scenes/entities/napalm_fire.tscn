@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://cy72ymtmsn2fp"]
+
+[ext_resource type="Script" uid="uid://dq7cugg0sgob2" path="res://scripts/napalm_fire.gd" id="1_teuph"]
+[ext_resource type="Texture2D" uid="uid://bwdskaisl6njq" path="res://assets/sprites/napalm_fire.png" id="2_4n6yo"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_pq5j5"]
+size = Vector2(36, 36)
+
+[node name="NapalmFire" type="Area2D" unique_id=602634510 groups=["napalm_fires"]]
+z_index = 1
+collision_layer = 0
+collision_mask = 4
+monitorable = false
+script = ExtResource("1_teuph")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=2123856536]
+texture = ExtResource("2_4n6yo")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1534583588]
+shape = SubResource("RectangleShape2D_pq5j5")

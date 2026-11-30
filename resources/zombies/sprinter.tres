@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ZombieData" format=3 uid="uid://couuolu8rsjht"]
+
+[ext_resource type="Script" uid="uid://d2s44t2md11ie" path="res://scripts/resources/zombie_data.gd" id="1_8ei1g"]
+[ext_resource type="Texture2D" uid="uid://ld0kvwo1yxsp" path="res://assets/sprites/zombie_sprinter.png" id="2_2do5m"]
+
+[resource]
+script = ExtResource("1_8ei1g")
+zombie_name = "Sprinter"
+move_speed = 125.0
+xp_reward = 40
+coin_reward = 25
+chases_player = true
+texture = ExtResource("2_2do5m")

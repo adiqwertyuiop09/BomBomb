@@ -4,22 +4,24 @@ extends CharacterBody2D
 signal bomb_slot_changed(slot_index: int)
 signal bomb_place_requested(world_position: Vector2, slot_index: int)
 signal remote_trigger_requested
+signal ultimate_requested(world_position: Vector2)
 signal hp_changed(new_hp: int)
-signal coins_changed(new_coins: int)
-signal bomb_stats_changed(max_bombs_count: int, blast_range_tiles: int)
 signal player_died
 
+const UNLOCK_BANNER_BY_LEVEL: Dictionary = {
+	2: "LEVEL UP! SPIKE BOMB!",
+	3: "LEVEL UP! FROST BOMB!",
+	4: "LEVEL UP! NAPALM BOMB!",
+	5: "LEVEL UP! REMOTE C4!",
+}
+
 @export var move_speed: float = 200.0
-@export var max_bombs: int = 1
-@export var blast_range: int = 2
-@export var max_hp: int = 3
 @export var invulnerability_duration: float = 1.5
 @export var corner_slide_threshold: float = 20.0
 @export var corner_slide_step: float = 2.0
 
-var current_hp: int = 3
-var coins: int = 0
 var active_bomb_slot: int = 0
+var is_input_locked: bool = false
 var _invulnerable_timer: float = 0.0
 
 @onready var visual_sprite: Sprite2D = $Sprite2D
@@ -27,7 +29,11 @@ var _invulnerable_timer: float = 0.0
 
 func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
-	current_hp = max_hp
+	move_speed = GameState.move_speed
+	GameState.move_speed_changed.connect(_on_game_state_move_speed_changed)
+	GameState.leveled_up.connect(_on_game_state_leveled_up)
+	GameState.bomb_slot_depleted.connect(_on_bomb_slot_depleted)
+	GameState.run_reset.connect(_on_run_reset)
 
 
 func _process(delta: float) -> void:
@@ -42,7 +48,7 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if current_hp <= 0:
+	if is_input_locked or GameState.hp <= 0:
 		velocity = Vector2.ZERO
 		return
 
@@ -58,70 +64,141 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
+	var current_speed: float = GameState.move_speed
+	move_speed = current_speed
+
 	var move_dir: Vector2 = raw_input.normalized()
 	if visual_sprite != null and not is_zero_approx(raw_input.x):
 		visual_sprite.flip_h = raw_input.x < 0.0
 
-	move_dir = _apply_corner_slide(move_dir, delta)
-	velocity = move_dir * move_speed
+	move_dir = _apply_corner_slide(move_dir, current_speed, delta)
+	velocity = move_dir * current_speed
 	move_and_slide()
 
 
+func prepare_for_stage(world_pos: Vector2) -> void:
+	global_position = world_pos
+	velocity = Vector2.ZERO
+	is_input_locked = false
+	_invulnerable_timer = 0.0
+	move_speed = GameState.move_speed
+	if not GameState.can_use_bomb_slot(active_bomb_slot + 1):
+		active_bomb_slot = 0
+		bomb_slot_changed.emit(0)
+	if visual_sprite != null:
+		visual_sprite.modulate = Color.WHITE
+
+
 func take_damage(amount: int = 1) -> void:
-	if _invulnerable_timer > 0.0 or current_hp <= 0:
+	if is_input_locked or _invulnerable_timer > 0.0 or GameState.hp <= 0:
 		return
-	current_hp = maxi(0, current_hp - maxi(1, amount))
+	GameState.hp = maxi(0, GameState.hp - maxi(1, amount))
 	_invulnerable_timer = invulnerability_duration
-	hp_changed.emit(current_hp)
-	if current_hp <= 0:
+	hp_changed.emit(GameState.hp)
+	if GameState.hp <= 0:
+		velocity = Vector2.ZERO
+		if visual_sprite != null:
+			visual_sprite.modulate = Color(0.65, 0.35, 0.35, 0.85)
 		player_died.emit()
 
 
 func apply_pickup(pickup_type_int: int) -> void:
 	match pickup_type_int as Pickup.Type:
 		Pickup.Type.COIN:
-			coins += 10
-			coins_changed.emit(coins)
+			GameState.add_coins(10)
 		Pickup.Type.BOMB_UP:
-			max_bombs += 1
-			bomb_stats_changed.emit(max_bombs, blast_range)
+			GameState.grant_bomb_up()
 		Pickup.Type.FLAME_UP:
-			blast_range += 1
-			bomb_stats_changed.emit(max_bombs, blast_range)
+			GameState.grant_flame_up()
 		Pickup.Type.SPEED_BOOTS:
-			move_speed += 25.0
+			GameState.grant_speed_boots()
 
 
-func respawn_at(world_pos: Vector2) -> void:
-	global_position = world_pos
-	velocity = Vector2.ZERO
-	current_hp = max_hp
-	_invulnerable_timer = invulnerability_duration
-	hp_changed.emit(current_hp)
+func show_level_up_popup(new_level: int = 2) -> void:
+	var host: Node = get_parent()
+	if host == null:
+		return
+
+	var holder := Node2D.new()
+	holder.global_position = global_position + Vector2(0.0, -30.0)
+	holder.z_index = 15
+
+	var lbl := Label.new()
+	lbl.text = str(UNLOCK_BANNER_BY_LEVEL.get(new_level, "LEVEL UP!"))
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.position = Vector2(-110.0, -12.0)
+	lbl.custom_minimum_size = Vector2(220.0, 24.0)
+
+	var settings := LabelSettings.new()
+	settings.font_size = 15
+	settings.font_color = Color("#ffe45e")
+	settings.outline_size = 3
+	settings.outline_color = Color("#090d12")
+	lbl.label_settings = settings
+
+	holder.add_child(lbl)
+	host.add_child(holder)
+
+	holder.scale = Vector2(0.75, 0.75)
+	var tw: Tween = holder.create_tween()
+	tw.tween_property(holder, "scale", Vector2(1.15, 1.15), 0.14)
+	tw.tween_property(holder, "scale", Vector2.ONE, 0.10)
+
+	var move_tw: Tween = holder.create_tween()
+	move_tw.set_parallel(true)
+	move_tw.tween_property(holder, "position:y", holder.position.y - 34.0, 1.25)
+	move_tw.tween_property(holder, "modulate:a", 0.0, 0.45).set_delay(0.80)
+	move_tw.chain().tween_callback(holder.queue_free)
+
+
+func _on_game_state_move_speed_changed(new_speed: float) -> void:
+	move_speed = new_speed
+
+
+func _on_game_state_leveled_up(new_level: int) -> void:
+	show_level_up_popup(new_level)
+
+
+func _on_bomb_slot_depleted(slot_number: int) -> void:
+	if active_bomb_slot + 1 == slot_number:
+		active_bomb_slot = 0
+		bomb_slot_changed.emit(0)
+
+
+func _on_run_reset() -> void:
+	active_bomb_slot = 0
+	bomb_slot_changed.emit(0)
 
 
 func _poll_action_inputs() -> void:
 	for i in range(5):
 		if Input.is_action_just_pressed("bomb_slot_%d" % (i + 1)):
-			active_bomb_slot = i
-			bomb_slot_changed.emit(active_bomb_slot)
+			if GameState.can_use_bomb_slot(i + 1):
+				active_bomb_slot = i
+				bomb_slot_changed.emit(active_bomb_slot)
 			break
 
 	if Input.is_action_just_pressed("place_bomb"):
+		if not GameState.can_use_bomb_slot(active_bomb_slot + 1):
+			active_bomb_slot = 0
+			bomb_slot_changed.emit(0)
 		bomb_place_requested.emit(global_position, active_bomb_slot)
 
 	if Input.is_action_just_pressed("trigger_remote"):
 		remote_trigger_requested.emit()
 
+	if Input.is_action_just_pressed("use_ultimate"):
+		ultimate_requested.emit(global_position)
 
-func _apply_corner_slide(desired_dir: Vector2, delta: float) -> Vector2:
+
+func _apply_corner_slide(desired_dir: Vector2, current_speed: float, delta: float) -> Vector2:
 	var is_horizontal: bool = not is_zero_approx(desired_dir.x) and is_zero_approx(desired_dir.y)
 	var is_vertical: bool = not is_zero_approx(desired_dir.y) and is_zero_approx(desired_dir.x)
 	if not is_horizontal and not is_vertical:
 		return desired_dir
 
 	var cardinal := Vector2(signf(desired_dir.x), signf(desired_dir.y))
-	var probe_dist: float = maxf(move_speed * delta, 4.0)
+	var probe_dist: float = maxf(current_speed * delta, 4.0)
 	if not test_move(global_transform, cardinal * probe_dist):
 		return cardinal
 

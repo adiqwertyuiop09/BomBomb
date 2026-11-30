@@ -17,13 +17,19 @@ const BOMB_NAMES: Array[String] = [
 
 var active_slot: int = 0
 var _remaining_time: float = 150.0
+var _expired_emitted: bool = false
+var _ult_pulse_time: float = 0.0
 
 var _slot_panels: Array[PanelContainer] = []
 var _slot_key_labels: Array[Label] = []
 var _slot_name_labels: Array[Label] = []
 var _slot_icons: Array[TextureRect] = []
+
 var _active_style: StyleBoxFlat
 var _inactive_style: StyleBoxFlat
+var _locked_style: StyleBoxFlat
+var _ult_idle_style: StyleBoxFlat
+var _ult_ready_style: StyleBoxFlat
 
 @onready var hearts_row: HBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/HeartsRow
 @onready var level_label: Label = $Overlay/TopBar/TopRow/LeftGroup/LevelBox/LevelLabel
@@ -34,40 +40,113 @@ var _inactive_style: StyleBoxFlat
 @onready var zombie_count_label: Label = $Overlay/TopBar/TopRow/RightGroup/ZombieBadge/ZombieCountLabel
 @onready var coins_label: Label = $Overlay/TopBar/TopRow/RightGroup/CoinBadge/CoinsLabel
 @onready var slots_row: HBoxContainer = $Overlay/BottomHotbar/SlotsRow
+@onready var ultimate_slot_panel: PanelContainer = $Overlay/BottomHotbar/SlotsRow/UltimateSlot
+@onready var ult_nuke_icon: TextureRect = $Overlay/BottomHotbar/SlotsRow/UltimateSlot/SlotContent/NukeIcon
+@onready var ult_key_label: Label = $Overlay/BottomHotbar/SlotsRow/UltimateSlot/SlotContent/TextCol/KeyLabel
+@onready var ult_charge_bar: ProgressBar = $Overlay/BottomHotbar/SlotsRow/UltimateSlot/SlotContent/TextCol/ChargeBar
+@onready var screen_flash: ColorRect = $Overlay/ScreenFlash
 
 
 func _ready() -> void:
-	_remaining_time = float(initial_stage_seconds)
-	set_timer_seconds(initial_stage_seconds)
 	_build_slot_styles()
 	_cache_slot_nodes()
+
+	if ult_key_label != null:
+		ult_key_label.add_theme_font_size_override("font_size", 11)
+
+	GameState.stage_changed.connect(set_stage)
+	GameState.coins_changed.connect(update_coins)
+	GameState.hp_changed.connect(_on_game_state_hp_changed)
+	GameState.xp_changed.connect(_on_game_state_xp_changed)
+	GameState.leveled_up.connect(_on_game_state_leveled_up)
+	GameState.bomb_stats_changed.connect(update_bomb_stats)
+	GameState.unlocked_bomb_slots_changed.connect(_on_unlocked_slots_changed)
+	GameState.bomb_ammo_changed.connect(_on_bomb_ammo_changed)
+	GameState.bomb_slot_depleted.connect(_on_bomb_slot_depleted)
+	GameState.ultimate_charge_changed.connect(update_ultimate_charge)
+	GameState.run_reset.connect(_on_run_reset)
+
+	sync_from_game_state()
 	select_bomb_slot(0)
+	reset_stage_timer(initial_stage_seconds)
 
 
 func _process(delta: float) -> void:
 	for i in range(BOMB_NAMES.size()):
 		if Input.is_action_just_pressed("bomb_slot_%d" % (i + 1)):
-			if active_slot != i:
+			if active_slot != i and GameState.can_use_bomb_slot(i + 1):
 				select_bomb_slot(i)
 			break
 
+	_animate_ultimate_slot(delta)
+
 	if not countdown_enabled or _remaining_time <= 0.0:
 		return
+
 	var prev_whole: int = ceili(_remaining_time)
 	_remaining_time = maxf(0.0, _remaining_time - delta)
 	var next_whole: int = ceili(_remaining_time)
 	if next_whole != prev_whole:
 		set_timer_seconds(next_whole)
-		if _remaining_time <= 0.0:
-			stage_timer_expired.emit()
+	if _remaining_time <= 0.0 and not _expired_emitted:
+		_expired_emitted = true
+		set_timer_seconds(0)
+		stage_timer_expired.emit()
+
+
+func sync_from_game_state() -> void:
+	set_stage(GameState.current_stage)
+	set_hp(GameState.hp)
+	set_level_and_xp(GameState.level, GameState.get_xp_percent())
+	update_coins(GameState.coins)
+	update_bomb_stats(GameState.max_bombs, GameState.blast_range)
+	update_ultimate_charge(GameState.ultimate_charge)
+	_refresh_slot_highlights()
+
+
+func reset_stage_timer(seconds: int = 150) -> void:
+	_remaining_time = float(maxi(1, seconds))
+	_expired_emitted = false
+	countdown_enabled = true
+	set_timer_seconds(seconds)
+
+
+func set_timer_active(active: bool) -> void:
+	countdown_enabled = active
 
 
 func select_bomb_slot(slot_index: int) -> void:
 	if slot_index < 0 or slot_index >= BOMB_NAMES.size():
 		return
+	if not GameState.can_use_bomb_slot(slot_index + 1):
+		slot_index = 0
 	active_slot = slot_index
 	_refresh_slot_highlights()
 	bomb_slot_selected.emit(active_slot)
+
+
+func update_ultimate_charge(charge: float) -> void:
+	var clamped: float = clampf(charge, 0.0, 100.0)
+	if ult_charge_bar != null:
+		ult_charge_bar.value = clamped
+	var is_ult_ready: bool = clamped >= 100.0 - 0.01
+	if ult_key_label != null:
+		ult_key_label.text = "[R] READY!" if is_ult_ready else "[R] %d%%" % floori(clamped)
+		ult_key_label.add_theme_color_override("font_color", Color("#ffe45e") if is_ult_ready else Color("#93a4bc"))
+	if ultimate_slot_panel != null:
+		ultimate_slot_panel.add_theme_stylebox_override("panel", _ult_ready_style if is_ult_ready else _ult_idle_style)
+		if not is_ult_ready:
+			ultimate_slot_panel.modulate = Color.WHITE
+	if ult_nuke_icon != null and not is_ult_ready:
+		ult_nuke_icon.modulate = Color(0.75, 0.8, 0.88, 0.85)
+
+
+func trigger_white_flash() -> void:
+	if screen_flash == null:
+		return
+	screen_flash.color = Color(1.0, 0.98, 0.88, 0.68)
+	var tw: Tween = create_tween()
+	tw.tween_property(screen_flash, "color:a", 0.0, 0.30)
 
 
 func set_hp(current_hp: int) -> void:
@@ -115,6 +194,54 @@ func update_bomb_stats(max_bombs: int = 1, blast_range: int = 2) -> void:
 		bomb_stats_label.text = "BOMBS %d • RNG %d" % [maxi(1, max_bombs), maxi(1, blast_range)]
 
 
+func _animate_ultimate_slot(delta: float) -> void:
+	if ultimate_slot_panel == null:
+		return
+	if GameState.ultimate_charge >= 100.0 - 0.01:
+		_ult_pulse_time += delta * 8.0
+		var wave: float = 0.5 + 0.5 * sin(_ult_pulse_time)
+		ultimate_slot_panel.modulate = Color.WHITE.lerp(Color(1.32, 1.24, 0.78, 1.0), wave)
+		if ult_nuke_icon != null:
+			ult_nuke_icon.modulate = Color.WHITE.lerp(Color(1.35, 1.3, 0.85, 1.0), wave)
+
+
+func _on_game_state_hp_changed(new_hp: int, _max_hp: int) -> void:
+	set_hp(new_hp)
+
+
+func _on_game_state_xp_changed(level: int, _xp: int, _xp_to_next: int) -> void:
+	set_level_and_xp(level, GameState.get_xp_percent())
+
+
+func _on_game_state_leveled_up(new_level: int) -> void:
+	set_level_and_xp(new_level, GameState.get_xp_percent())
+	_refresh_slot_highlights()
+	if level_label != null:
+		var tw: Tween = create_tween()
+		tw.tween_property(level_label, "modulate", Color(1.5, 1.4, 0.7, 1.0), 0.12)
+		tw.tween_property(level_label, "modulate", Color.WHITE, 0.35)
+
+
+func _on_unlocked_slots_changed(_slots: Array[int]) -> void:
+	_refresh_slot_highlights()
+
+
+func _on_bomb_ammo_changed(_slot_num: int, _ammo: int) -> void:
+	_refresh_slot_highlights()
+
+
+func _on_bomb_slot_depleted(slot_num: int) -> void:
+	if active_slot + 1 == slot_num:
+		select_bomb_slot(0)
+	else:
+		_refresh_slot_highlights()
+
+
+func _on_run_reset() -> void:
+	select_bomb_slot(0)
+	sync_from_game_state()
+
+
 func _build_slot_styles() -> void:
 	_active_style = StyleBoxFlat.new()
 	_active_style.bg_color = Color("#263447")
@@ -136,6 +263,36 @@ func _build_slot_styles() -> void:
 	_inactive_style.content_margin_top = 4.0
 	_inactive_style.content_margin_bottom = 4.0
 
+	_locked_style = StyleBoxFlat.new()
+	_locked_style.bg_color = Color("#10151e")
+	_locked_style.border_color = Color("#1d2633")
+	_locked_style.set_border_width_all(1)
+	_locked_style.set_corner_radius_all(5)
+	_locked_style.content_margin_left = 8.0
+	_locked_style.content_margin_right = 8.0
+	_locked_style.content_margin_top = 4.0
+	_locked_style.content_margin_bottom = 4.0
+
+	_ult_idle_style = StyleBoxFlat.new()
+	_ult_idle_style.bg_color = Color("#192230")
+	_ult_idle_style.border_color = Color("#3d4f68")
+	_ult_idle_style.set_border_width_all(1)
+	_ult_idle_style.set_corner_radius_all(5)
+	_ult_idle_style.content_margin_left = 8.0
+	_ult_idle_style.content_margin_right = 8.0
+	_ult_idle_style.content_margin_top = 4.0
+	_ult_idle_style.content_margin_bottom = 4.0
+
+	_ult_ready_style = StyleBoxFlat.new()
+	_ult_ready_style.bg_color = Color("#36301b")
+	_ult_ready_style.border_color = Color("#ffd230")
+	_ult_ready_style.set_border_width_all(2)
+	_ult_ready_style.set_corner_radius_all(5)
+	_ult_ready_style.content_margin_left = 8.0
+	_ult_ready_style.content_margin_right = 8.0
+	_ult_ready_style.content_margin_top = 4.0
+	_ult_ready_style.content_margin_bottom = 4.0
+
 
 func _cache_slot_nodes() -> void:
 	_slot_panels.clear()
@@ -145,7 +302,8 @@ func _cache_slot_nodes() -> void:
 	if slots_row == null:
 		return
 
-	for i in range(slots_row.get_child_count()):
+	var limit: int = mini(BOMB_NAMES.size(), slots_row.get_child_count())
+	for i in range(limit):
 		var panel := slots_row.get_child(i) as PanelContainer
 		if panel == null:
 			continue
@@ -164,19 +322,52 @@ func _cache_slot_nodes() -> void:
 
 func _refresh_slot_highlights() -> void:
 	for i in range(_slot_panels.size()):
-		var is_selected: bool = (i == active_slot)
+		var slot_num: int = i + 1
+		var is_unlocked: bool = GameState.is_bomb_slot_unlocked(slot_num)
+		var ammo: int = GameState.get_bomb_ammo(slot_num)
+		var is_selected: bool = (i == active_slot and is_unlocked)
 		var panel: PanelContainer = _slot_panels[i]
-		panel.add_theme_stylebox_override("panel", _active_style if is_selected else _inactive_style)
+
+		if not is_unlocked:
+			panel.add_theme_stylebox_override("panel", _locked_style)
+		elif is_selected:
+			panel.add_theme_stylebox_override("panel", _active_style)
+		else:
+			panel.add_theme_stylebox_override("panel", _inactive_style)
 
 		if _slot_key_labels[i] != null:
-			_slot_key_labels[i].add_theme_color_override(
-				"font_color",
-				Color("#ffd15c") if is_selected else Color("#6e8098")
-			)
+			if slot_num == 1:
+				_slot_key_labels[i].text = "[1] ∞"
+			elif not is_unlocked:
+				_slot_key_labels[i].text = "[%d] LOCK" % slot_num
+			else:
+				_slot_key_labels[i].text = "[%d] x%d" % [slot_num, ammo]
+
+			if not is_unlocked:
+				_slot_key_labels[i].add_theme_color_override("font_color", Color("#475569"))
+			elif slot_num > 1 and ammo <= 0:
+				_slot_key_labels[i].add_theme_color_override("font_color", Color("#d96666"))
+			elif is_selected:
+				_slot_key_labels[i].add_theme_color_override("font_color", Color("#ffd15c"))
+			else:
+				_slot_key_labels[i].add_theme_color_override("font_color", Color("#7f93ad"))
+
 		if _slot_name_labels[i] != null:
-			_slot_name_labels[i].add_theme_color_override(
-				"font_color",
-				Color("#ffffff") if is_selected else Color("#93a4bc")
-			)
+			if not is_unlocked:
+				_slot_name_labels[i].add_theme_color_override("font_color", Color("#475569"))
+			elif slot_num > 1 and ammo <= 0:
+				_slot_name_labels[i].add_theme_color_override("font_color", Color("#64748b"))
+			elif is_selected:
+				_slot_name_labels[i].add_theme_color_override("font_color", Color("#ffffff"))
+			else:
+				_slot_name_labels[i].add_theme_color_override("font_color", Color("#93a4bc"))
+
 		if _slot_icons[i] != null:
-			_slot_icons[i].modulate = Color(1.0, 1.0, 1.0, 1.0) if is_selected else Color(0.75, 0.8, 0.88, 0.9)
+			if not is_unlocked:
+				_slot_icons[i].modulate = Color(0.32, 0.35, 0.42, 0.45)
+			elif slot_num > 1 and ammo <= 0:
+				_slot_icons[i].modulate = Color(0.5, 0.52, 0.58, 0.65)
+			elif is_selected:
+				_slot_icons[i].modulate = Color.WHITE
+			else:
+				_slot_icons[i].modulate = Color(0.78, 0.82, 0.9, 0.92)

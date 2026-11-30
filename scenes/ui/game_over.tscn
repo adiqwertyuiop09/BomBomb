@@ -1,0 +1,235 @@
+[gd_scene format=3 uid="uid://c3kul68m7qii2"]
+
+[ext_resource type="Script" uid="uid://dlcnnsj2h3o0f" path="res://scripts/game_over.gd" id="1_fu4wh"]
+[ext_resource type="Texture2D" uid="uid://di8c7rnpeiqds" path="res://assets/sprites/icon_coin.png" id="2_x6o8e"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vfrx6"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.078431375, 0.10980392, 0.15294118, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.23137255, 0.30980393, 0.4117647, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+corner_detail = 5
+shadow_size = 14
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="LabelSettings" id="LabelSettings_o6b8n"]
+font_size = 30
+font_color = Color(1, 0.3019608, 0.36862746, 1)
+outline_size = 3
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_4583b"]
+font_size = 14
+font_color = Color(0.59607846, 0.67058825, 0.76862746, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_b6337"]
+font_color = Color(0.76862746, 0.827451, 0.9019608, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_r6ix2"]
+font_size = 18
+font_color = Color(0.49411765, 0.9411765, 1, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_trpi5"]
+font_color = Color(0.76862746, 0.827451, 0.9019608, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_0mouq"]
+font_size = 18
+font_color = Color(1, 0.81960785, 0.36078432, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fu4wh"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.14901961, 0.21960784, 0.30980393, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9607843, 0.7411765, 0.2, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+corner_detail = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_x6o8e"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.2, 0.29411766, 0.4117647, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.8784314, 0.49019608, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+corner_detail = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_o6b8n"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.105882354, 0.14117648, 0.2, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2784314, 0.3647059, 0.47843137, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+corner_detail = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4583b"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.14901961, 0.2, 0.2784314, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.4117647, 0.5294118, 0.6784314, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+corner_detail = 5
+
+[node name="GameOver" type="CanvasLayer" unique_id=560165236]
+process_mode = 3
+layer = 20
+visible = false
+script = ExtResource("1_fu4wh")
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=2140748557]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.03137255, 0.047058824, 0.07058824, 0.8)
+
+[node name="CenterBox" type="CenterContainer" parent="Backdrop" unique_id=1199880443]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Card" type="PanelContainer" parent="Backdrop/CenterBox" unique_id=543284156]
+custom_minimum_size = Vector2(400, 286)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_vfrx6")
+
+[node name="Margin" type="MarginContainer" parent="Backdrop/CenterBox/Card" unique_id=1530092501]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="Backdrop/CenterBox/Card/Margin" unique_id=1720854908]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="Backdrop/CenterBox/Card/Margin/VBox" unique_id=127597050]
+layout_mode = 2
+text = "GAME OVER"
+label_settings = SubResource("LabelSettings_o6b8n")
+horizontal_alignment = 1
+
+[node name="ReasonLabel" type="Label" parent="Backdrop/CenterBox/Card/Margin/VBox" unique_id=497584974]
+layout_mode = 2
+text = "OUT OF HEARTS"
+label_settings = SubResource("LabelSettings_4583b")
+horizontal_alignment = 1
+
+[node name="StatsBox" type="VBoxContainer" parent="Backdrop/CenterBox/Card/Margin/VBox" unique_id=1078589648]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="StageRow" type="HBoxContainer" parent="Backdrop/CenterBox/Card/Margin/VBox/StatsBox" unique_id=643820541]
+layout_mode = 2
+
+[node name="StageTitle" type="Label" parent="Backdrop/CenterBox/Card/Margin/VBox/StatsBox/StageRow" unique_id=398686899]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Stage Reached"
+label_settings = SubResource("LabelSettings_b6337")
+
+[node name="StageValue" type="Label" parent="Backdrop/CenterBox/Card/Margin/VBox/StatsBox/StageRow" unique_id=7397245]
+layout_mode = 2
+text = "Stage 1"
+label_settings = SubResource("LabelSettings_r6ix2")
+horizontal_alignment = 2
+
+[node name="CoinsRow" type="HBoxContainer" parent="Backdrop/CenterBox/Card/Margin/VBox/StatsBox" unique_id=1344985705]
+layout_mode = 2
+
+[node name="CoinsTitle" type="Label" parent="Backdrop/CenterBox/Card/Margin/VBox/StatsBox/CoinsRow" unique_id=725296526]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Coins Earned"
+label_settings = SubResource("LabelSettings_trpi5")
+
+[node name="CoinValueGroup" type="HBoxContainer" parent="Backdrop/CenterBox/Card/Margin/VBox/StatsBox/CoinsRow" unique_id=30018281]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CoinIcon" type="TextureRect" parent="Backdrop/CenterBox/Card/Margin/VBox/StatsBox/CoinsRow/CoinValueGroup" unique_id=542114975]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("2_x6o8e")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CoinsValue" type="Label" parent="Backdrop/CenterBox/Card/Margin/VBox/StatsBox/CoinsRow/CoinValueGroup" unique_id=664956211]
+layout_mode = 2
+text = "0"
+label_settings = SubResource("LabelSettings_0mouq")
+horizontal_alignment = 2
+
+[node name="ButtonsRow" type="HBoxContainer" parent="Backdrop/CenterBox/Card/Margin/VBox" unique_id=803528611]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="RetryStageButton" type="Button" parent="Backdrop/CenterBox/Card/Margin/VBox/ButtonsRow" unique_id=475195356]
+custom_minimum_size = Vector2(164, 42)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_fu4wh")
+theme_override_styles/hover = SubResource("StyleBoxFlat_x6o8e")
+text = "Retry Stage"
+
+[node name="NewRunButton" type="Button" parent="Backdrop/CenterBox/Card/Margin/VBox/ButtonsRow" unique_id=964454965]
+custom_minimum_size = Vector2(152, 42)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_o6b8n")
+theme_override_styles/hover = SubResource("StyleBoxFlat_4583b")
+text = "New Run"
