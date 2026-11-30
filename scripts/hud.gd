@@ -104,6 +104,7 @@ func _process(delta: float) -> void:
 	for i in range(BOMB_NAMES.size()):
 		if Input.is_action_just_pressed("bomb_slot_%d" % (i + 1)):
 			if active_slot != i and GameState.can_use_bomb_slot(i + 1):
+				SfxManager.play("ui_click")
 				select_bomb_slot(i)
 			break
 
@@ -175,6 +176,7 @@ func trigger_white_flash() -> void:
 		return
 	screen_flash.color = Color(1.0, 0.98, 0.88, 0.68)
 	var tw: Tween = create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(screen_flash, "color:a", 0.0, 0.30)
 
 

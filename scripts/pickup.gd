@@ -59,6 +59,10 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	if body.is_in_group("player") and body.has_method("apply_pickup"):
 		_collected = true
+		if pickup_type == Type.COIN:
+			SfxManager.play("coin_pickup")
+		else:
+			SfxManager.play("powerup")
 		body.call("apply_pickup", int(pickup_type))
 		collected.emit(pickup_type, body)
 		queue_free()

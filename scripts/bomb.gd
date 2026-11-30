@@ -39,6 +39,7 @@ func setup(cell: Vector2i, world_pos: Vector2, range_tiles: int, placer: Physics
 		_owner_body = placer
 		_owner_cleared = false
 		add_collision_exception_with(placer)
+		SfxManager.play("bomb_place")
 	else:
 		_owner_cleared = true
 

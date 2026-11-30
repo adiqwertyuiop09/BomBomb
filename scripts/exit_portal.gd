@@ -24,8 +24,11 @@ func _ready() -> void:
 
 
 func set_unlocked(unlocked_value: bool) -> void:
+	var was_unlocked: bool = is_unlocked
 	is_unlocked = unlocked_value
 	_update_visual_immediately()
+	if not was_unlocked and is_unlocked and is_inside_tree():
+		SfxManager.play("portal_unlock")
 
 
 func _process(delta: float) -> void:

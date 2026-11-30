@@ -1,5 +1,6 @@
 extends Node2D
 
+const MAIN_MENU_SCENE: String = "res://scenes/ui/main_menu.tscn"
 const PLAYER_START_TILE := Vector2i(1, 1)
 const STAGE_TIME_SECONDS: int = 150
 const SHOP_AFTER_STAGES: Array[int] = [2, 4, 6, 8]
@@ -36,10 +37,15 @@ var _shake_rng := RandomNumberGenerator.new()
 @onready var game_over_overlay: GameOverOverlay = $GameOver
 @onready var supply_shop: SupplyShop = $SupplyShop
 @onready var victory_overlay: VictoryOverlay = $Victory
+@onready var pause_menu: PauseMenu = $PauseMenu
 
 
 func _ready() -> void:
+	get_tree().paused = false
 	_shake_rng.randomize()
+
+	if not SettingsManager.screen_shake_toggled.is_connected(_on_screen_shake_toggled):
+		SettingsManager.screen_shake_toggled.connect(_on_screen_shake_toggled)
 
 	if player != null:
 		player.bomb_place_requested.connect(_on_player_bomb_place_requested)
@@ -57,12 +63,18 @@ func _ready() -> void:
 	if game_over_overlay != null:
 		game_over_overlay.retry_stage_requested.connect(_on_retry_stage_requested)
 		game_over_overlay.new_run_requested.connect(_on_new_run_requested)
+		game_over_overlay.main_menu_requested.connect(_on_return_to_main_menu)
 
 	if supply_shop != null:
 		supply_shop.continue_pressed.connect(_on_supply_shop_continue)
 
 	if victory_overlay != null:
 		victory_overlay.play_again_requested.connect(_on_new_run_requested)
+		victory_overlay.main_menu_requested.connect(_on_return_to_main_menu)
+
+	if pause_menu != null:
+		pause_menu.restart_stage_requested.connect(_on_retry_stage_requested)
+		pause_menu.main_menu_requested.connect(_on_return_to_main_menu)
 
 	if GameState.has_saved_run() and GameState.load_run():
 		if GameState.hp <= 0:
@@ -73,34 +85,52 @@ func _ready() -> void:
 		start_stage(1)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause_game"):
+		if _is_game_over or _is_transitioning or _is_shop_open:
+			return
+		if pause_menu != null and not pause_menu.visible:
+			get_viewport().set_input_as_handled()
+			SfxManager.play("ui_click")
+			pause_menu.open_pause_menu()
+
+
 func _process(delta: float) -> void:
 	if not _is_game_over and not _is_transitioning and not _is_shop_open:
 		GameState.total_run_time += delta
 
 	if _shake_timer > 0.0:
-		_shake_timer = maxf(0.0, _shake_timer - delta)
-		if _shake_timer <= 0.0:
+		if not SettingsManager.screen_shake_enabled:
+			_shake_timer = 0.0
 			position = Vector2.ZERO
 		else:
-			var decay: float = _shake_timer / maxf(0.01, _shake_duration)
-			var mag: float = _shake_strength * decay
-			position = Vector2(
-				_shake_rng.randf_range(-mag, mag),
-				_shake_rng.randf_range(-mag, mag)
-			)
+			_shake_timer = maxf(0.0, _shake_timer - delta)
+			if _shake_timer <= 0.0:
+				position = Vector2.ZERO
+			else:
+				var decay: float = _shake_timer / maxf(0.01, _shake_duration)
+				var mag: float = _shake_strength * decay
+				position = Vector2(
+					_shake_rng.randf_range(-mag, mag),
+					_shake_rng.randf_range(-mag, mag)
+				)
 
 
 func start_stage(stage_num: int) -> void:
+	get_tree().paused = false
 	_is_game_over = false
 	_is_transitioning = false
 	_is_shop_open = false
 	active_boss = null
 	_summoned_minions.clear()
+	_shake_timer = 0.0
 	position = Vector2.ZERO
 	GameState.current_stage = stage_num
 
 	_clear_dynamic_entities()
 
+	if pause_menu != null:
+		pause_menu.visible = false
 	if game_over_overlay != null:
 		game_over_overlay.hide_overlay()
 	if supply_shop != null:
@@ -219,7 +249,6 @@ func _build_stage_wave(stage_num: int) -> Array[ZombieData]:
 			_append_many(wave, SHAMBLER_DATA, 4)
 			_append_many(wave, SPRINTER_DATA, 3)
 		5:
-			# Stage 5 Boss (The Juggernaut) + 2 Shamblers
 			_append_many(wave, SHAMBLER_DATA, 2)
 		6:
 			_append_many(wave, SHAMBLER_DATA, 3)
@@ -238,7 +267,6 @@ func _build_stage_wave(stage_num: int) -> Array[ZombieData]:
 			_append_many(wave, RIOT_BRUTE_DATA, 3)
 			_append_many(wave, VOLATILE_DATA, 3)
 		10:
-			# Stage 10 Final Boss (Abomination King) summons its own minions
 			pass
 		_:
 			_append_many(wave, SPRINTER_DATA, 4)
@@ -318,7 +346,7 @@ func _on_boss_died(boss: Boss) -> void:
 
 	# Defeating the Stage 10 Abomination King wins the entire campaign!
 	if boss != null and boss.boss_kind == Boss.BossKind.ABOMINATION_KING:
-		_handle_campaign_victory()
+		_handle_campaign_victory(boss)
 		return
 
 	zombies_remaining = maxi(0, zombies_remaining - 1)
@@ -328,7 +356,7 @@ func _on_boss_died(boss: Boss) -> void:
 		arena.set_portal_unlocked(true)
 
 
-func _handle_campaign_victory() -> void:
+func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 	if _is_game_over:
 		return
 	_is_game_over = true
@@ -336,6 +364,11 @@ func _handle_campaign_victory() -> void:
 	zombies_remaining = 0
 	position = Vector2.ZERO
 	_shake_timer = 0.0
+	_summoned_minions.clear()
+	_planted_bombs.clear()
+
+	if pause_menu != null and pause_menu.visible:
+		pause_menu.close_pause_menu()
 
 	if hud != null:
 		hud.set_zombie_count(0)
@@ -347,17 +380,23 @@ func _handle_campaign_victory() -> void:
 		player.is_input_locked = true
 		player.velocity = Vector2.ZERO
 
-	# Clear remaining summoned minions & hazards cleanly
+	# Immediately remove all remaining summoned minions, zombies, bombs, & hazards
 	if entities_root != null:
-		for child in entities_root.get_children():
-			if child != active_boss:
-				child.set_process(false)
-				child.set_physics_process(false)
-				if child is Zombie:
-					child.queue_free()
+		var children_snapshot: Array[Node] = entities_root.get_children()
+		for child in children_snapshot:
+			if child == defeated_boss:
+				continue
+			if child is Bomb:
+				(child as Bomb)._has_exploded = true
+			entities_root.remove_child(child)
+			child.queue_free()
 
+	SfxManager.play("victory")
 	GameState.record_stage_cleared(GameState.MAX_STAGE)
 	GameState.clear_active_run_checkpoint()
+
+	# Pause gameplay before displaying victory.tscn
+	get_tree().paused = true
 
 	if victory_overlay != null:
 		victory_overlay.show_victory(
@@ -532,9 +571,19 @@ func _on_bomb_detonated(bomb: Bomb, cell: Vector2i, _world_pos: Vector2, range_t
 
 
 func _trigger_screen_shake(strength: float, duration_sec: float) -> void:
+	if not SettingsManager.screen_shake_enabled:
+		_shake_timer = 0.0
+		position = Vector2.ZERO
+		return
 	_shake_strength = strength
 	_shake_duration = duration_sec
 	_shake_timer = duration_sec
+
+
+func _on_screen_shake_toggled(enabled: bool) -> void:
+	if not enabled:
+		_shake_timer = 0.0
+		position = Vector2.ZERO
 
 
 func _clear_dynamic_entities() -> void:
@@ -575,6 +624,9 @@ func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, 
 	position = Vector2.ZERO
 	_shake_timer = 0.0
 
+	if pause_menu != null and pause_menu.visible:
+		pause_menu.close_pause_menu()
+
 	if hud != null:
 		hud.set_timer_active(false)
 	if player != null:
@@ -585,11 +637,14 @@ func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, 
 			child.set_process(false)
 			child.set_physics_process(false)
 
+	SfxManager.play("victory" if is_victory else "game_over")
+
 	if game_over_overlay != null:
 		game_over_overlay.show_game_over(stage_reached, coins_earned, reason, is_victory)
 
 
 func _on_retry_stage_requested() -> void:
+	get_tree().paused = false
 	if GameState.has_saved_run() and GameState.load_run():
 		GameState.hp = GameState.max_hp
 		GameState.save_run()
@@ -600,7 +655,13 @@ func _on_retry_stage_requested() -> void:
 
 
 func _on_new_run_requested() -> void:
+	get_tree().paused = false
 	start_stage(1)
+
+
+func _on_return_to_main_menu() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 
 
 func _on_player_bomb_slot_changed(slot_index: int) -> void:

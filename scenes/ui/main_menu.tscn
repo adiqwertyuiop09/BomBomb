@@ -1,0 +1,104 @@
+[gd_scene format=3 uid="uid://d1iyev1au7iv"]
+
+[ext_resource type="Script" uid="uid://cx2lv3kie7n1s" path="res://scripts/main_menu.gd" id="1_1g8jr"]
+[ext_resource type="PackedScene" uid="uid://c3i47eorh5w6k" path="res://scenes/ui/tutorial_panel.tscn" id="2_m1kxf"]
+[ext_resource type="PackedScene" uid="uid://d1xlsujwq8an0" path="res://scenes/ui/settings_panel.tscn" id="3_x2yvf"]
+
+[node name="MainMenu" type="Control" unique_id=2061808028]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_1g8jr")
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=1755926798]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.03137255, 0.050980393, 0.078431375, 1)
+
+[node name="CenterBox" type="CenterContainer" parent="." unique_id=527915399]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="MenuCard" type="PanelContainer" parent="CenterBox" unique_id=1880364644]
+custom_minimum_size = Vector2(470, 490)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="CenterBox/MenuCard" unique_id=1722305725]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="MainVBox" type="VBoxContainer" parent="CenterBox/MenuCard/Margin" unique_id=998922053]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SpriteBanner" type="HBoxContainer" parent="CenterBox/MenuCard/Margin/MainVBox" unique_id=1589684288]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="CenterBox/MenuCard/Margin/MainVBox" unique_id=485409306]
+layout_mode = 2
+text = "BOMBOMB"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="CenterBox/MenuCard/Margin/MainVBox" unique_id=1402582826]
+layout_mode = 2
+text = "ZOMBIE TACTICAL DEMOLITION"
+horizontal_alignment = 1
+
+[node name="BestStageBadge" type="PanelContainer" parent="CenterBox/MenuCard/Margin/MainVBox" unique_id=923351295]
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="BestStageLabel" type="Label" parent="CenterBox/MenuCard/Margin/MainVBox/BestStageBadge" unique_id=125076207]
+layout_mode = 2
+text = "BEST STAGE: 0 / 10"
+horizontal_alignment = 1
+
+[node name="ButtonsBox" type="VBoxContainer" parent="CenterBox/MenuCard/Margin/MainVBox" unique_id=1139480630]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ContinueButton" type="Button" parent="CenterBox/MenuCard/Margin/MainVBox/ButtonsBox" unique_id=160880254]
+visible = false
+custom_minimum_size = Vector2(300, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Continue (Stage 1)"
+
+[node name="NewGameButton" type="Button" parent="CenterBox/MenuCard/Margin/MainVBox/ButtonsBox" unique_id=1141790271]
+custom_minimum_size = Vector2(300, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "New Game"
+
+[node name="TutorialButton" type="Button" parent="CenterBox/MenuCard/Margin/MainVBox/ButtonsBox" unique_id=1838966618]
+custom_minimum_size = Vector2(300, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Tutorial"
+
+[node name="SettingsButton" type="Button" parent="CenterBox/MenuCard/Margin/MainVBox/ButtonsBox" unique_id=31821136]
+custom_minimum_size = Vector2(300, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Settings"
+
+[node name="QuitButton" type="Button" parent="CenterBox/MenuCard/Margin/MainVBox/ButtonsBox" unique_id=202341196]
+custom_minimum_size = Vector2(300, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Quit"
+
+[node name="TutorialPanel" parent="." unique_id=270608721 instance=ExtResource("2_m1kxf")]
+
+[node name="SettingsPanel" parent="." unique_id=596226128 instance=ExtResource("3_x2yvf")]

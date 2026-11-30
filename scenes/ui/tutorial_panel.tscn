@@ -1,0 +1,98 @@
+[gd_scene format=3 uid="uid://c3i47eorh5w6k"]
+
+[ext_resource type="Script" uid="uid://b2mw12gdecnd" path="res://scripts/tutorial_panel.gd" id="1_yt4dy"]
+
+[node name="TutorialPanel" type="CanvasLayer" unique_id=270608721]
+process_mode = 3
+layer = 30
+visible = false
+script = ExtResource("1_yt4dy")
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=313001705]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.023529412, 0.039215688, 0.0627451, 0.8509804)
+
+[node name="CenterBox" type="CenterContainer" parent="Backdrop" unique_id=209777112]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="ModalCard" type="PanelContainer" parent="Backdrop/CenterBox" unique_id=1824145831]
+custom_minimum_size = Vector2(860, 520)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Backdrop/CenterBox/ModalCard" unique_id=394987331]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 18
+
+[node name="MainVBox" type="VBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin" unique_id=279152935]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderRow" type="HBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox" unique_id=114857104]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/HeaderRow" unique_id=1133875256]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "SURVIVOR FIELD MANUAL"
+horizontal_alignment = 1
+
+[node name="TabBarRow" type="HBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox" unique_id=685830724]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="TabObjectiveBtn" type="Button" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/TabBarRow" unique_id=709544838]
+custom_minimum_size = Vector2(248, 36)
+layout_mode = 2
+text = "1. Objective & Controls"
+
+[node name="TabArsenalBtn" type="Button" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/TabBarRow" unique_id=1433190621]
+custom_minimum_size = Vector2(248, 36)
+layout_mode = 2
+text = "2. Arsenal & Shop"
+
+[node name="TabThreatsBtn" type="Button" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/TabBarRow" unique_id=2023787785]
+custom_minimum_size = Vector2(248, 36)
+layout_mode = 2
+text = "3. Threats & Bosses"
+
+[node name="BodyPanel" type="PanelContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox" unique_id=47633785]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="BodyMargin" type="MarginContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel" unique_id=2044763523]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="Tab1Objective" type="VBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel/BodyMargin" unique_id=765658536]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Tab2Arsenal" type="VBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel/BodyMargin" unique_id=1683776124]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Tab3Threats" type="VBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel/BodyMargin" unique_id=324682983]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="FooterRow" type="HBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox" unique_id=1112610181]
+layout_mode = 2
+alignment = 1
+
+[node name="CloseButton" type="Button" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/FooterRow" unique_id=1790098906]
+custom_minimum_size = Vector2(190, 40)
+layout_mode = 2
+text = "Back"

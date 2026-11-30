@@ -92,6 +92,7 @@ func _on_buy_medkit() -> void:
 	if GameState.hp >= GameState.max_hp:
 		return
 	if GameState.spend_coins(COST_MEDKIT):
+		SfxManager.play("shop_buy")
 		GameState.hp = mini(GameState.max_hp, GameState.hp + 1)
 		refresh_shop_ui()
 
@@ -100,6 +101,7 @@ func _on_buy_bomb_up() -> void:
 	if GameState.max_bombs >= GameState.MAX_BOMBS_CAP:
 		return
 	if GameState.spend_coins(COST_BOMB_UP):
+		SfxManager.play("shop_buy")
 		GameState.max_bombs += 1
 		refresh_shop_ui()
 
@@ -108,6 +110,7 @@ func _on_buy_flame_up() -> void:
 	if GameState.blast_range >= GameState.MAX_BLAST_RANGE_CAP:
 		return
 	if GameState.spend_coins(COST_FLAME_UP):
+		SfxManager.play("shop_buy")
 		GameState.blast_range += 1
 		refresh_shop_ui()
 
@@ -116,17 +119,20 @@ func _on_buy_speed() -> void:
 	if GameState.move_speed >= GameState.MAX_MOVE_SPEED_CAP - 0.01:
 		return
 	if GameState.spend_coins(COST_SPEED_BOOTS):
+		SfxManager.play("shop_buy")
 		GameState.move_speed = minf(GameState.MAX_MOVE_SPEED_CAP, GameState.move_speed + 25.0)
 		refresh_shop_ui()
 
 
 func _on_buy_resupply() -> void:
 	if GameState.spend_coins(COST_RESUPPLY):
+		SfxManager.play("shop_buy")
 		GameState.resupply_tactical(3, 50.0)
 		refresh_shop_ui()
 
 
 func _on_continue_pressed() -> void:
+	SfxManager.play("ui_click")
 	visible = false
 	GameState.save_run()
 	continue_pressed.emit()

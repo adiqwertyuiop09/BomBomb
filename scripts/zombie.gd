@@ -180,6 +180,7 @@ func take_damage(amount: int = 1, is_frost: bool = false) -> void:
 	_last_hit_frost = is_frost
 	current_hp = maxi(0, current_hp - maxi(1, amount))
 	_flash_timer = 0.12
+	SfxManager.play("zombie_hit")
 	_refresh_mini_hp_bar()
 
 	if visual_sprite != null:

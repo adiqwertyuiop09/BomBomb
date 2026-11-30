@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://c3kul68m7qii2" path="res://scenes/ui/game_over.tscn" id="5_tbgi4"]
 [ext_resource type="PackedScene" uid="uid://di58d4ycju4wo" path="res://scenes/ui/supply_shop.tscn" id="6_tefeu"]
 [ext_resource type="PackedScene" uid="uid://b40jre5ahibnu" path="res://scenes/ui/victory.tscn" id="7_o6xl0"]
+[ext_resource type="PackedScene" uid="uid://dhgllrv74mi5f" path="res://scenes/ui/pause_menu.tscn" id="8_tipki"]
 
 [node name="Main" type="Node2D" unique_id=437997790]
 script = ExtResource("1_jyhfs")
@@ -32,3 +33,5 @@ position = Vector2(240, 132)
 [node name="SupplyShop" parent="." unique_id=1902081629 instance=ExtResource("6_tefeu")]
 
 [node name="Victory" parent="." unique_id=196661693 instance=ExtResource("7_o6xl0")]
+
+[node name="PauseMenu" parent="." unique_id=2119010092 instance=ExtResource("8_tipki")]

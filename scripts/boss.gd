@@ -123,6 +123,7 @@ func take_damage(amount: int = 1, is_frost: bool = false) -> void:
 	_damage_cooldown = HIT_INVULN_DURATION
 	current_hp = maxi(0, current_hp - maxi(1, amount))
 	_flash_timer = 0.14
+	SfxManager.play("zombie_hit", 0.5, 0.85)
 
 	if boss_kind == BossKind.ABOMINATION_KING and not _is_enraged and current_hp > 0 and current_hp <= 7:
 		_enter_enraged_phase()
@@ -182,6 +183,7 @@ func _tick_juggernaut(delta: float) -> void:
 					_jug_state = JuggernautState.TELEGRAPH
 					_jug_timer = 0.6
 					velocity = Vector2.ZERO
+					SfxManager.play("boss_telegraph")
 					return
 				_charge_cooldown = 1.0
 			_move_along_corridors(68.0, delta)
@@ -254,6 +256,7 @@ func _tick_abomination_king(delta: float) -> void:
 			_shockwave_cooldown = 6.0
 			_king_telegraph_timer = 0.65
 			velocity = Vector2.ZERO
+			SfxManager.play("boss_telegraph")
 			return
 
 	var move_spd: float = 116.0 if _is_enraged else 82.0
@@ -370,6 +373,7 @@ func _enter_enraged_phase() -> void:
 	_is_enraged = true
 	_shockwave_cooldown = 2.0
 	_summon_timer = minf(_summon_timer, 3.5)
+	SfxManager.play("boss_telegraph", 1.0, 0.85)
 
 
 func _configure_boss_stats() -> void:
@@ -448,6 +452,7 @@ func _die() -> void:
 		visual_sprite.position = Vector2.ZERO
 		visual_sprite.modulate = Color(3.2, 2.8, 2.2, 1.0)
 		var tw: Tween = create_tween()
+		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		tw.set_parallel(true)
 		tw.tween_property(visual_sprite, "scale", Vector2(1.45, 1.45), 0.25)
 		tw.tween_property(visual_sprite, "modulate:a", 0.0, 0.25)

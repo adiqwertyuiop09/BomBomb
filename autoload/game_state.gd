@@ -180,6 +180,13 @@ func has_saved_run() -> bool:
 	return bool(cfg.get_value("meta", "has_active_run", false))
 
 
+func get_saved_stage() -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return 1
+	return clampi(int(cfg.get_value("checkpoint", "current_stage", 1)), 1, MAX_STAGE)
+
+
 func load_run() -> bool:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
@@ -275,12 +282,16 @@ func add_xp(amount: int) -> void:
 	if amount <= 0:
 		return
 	xp += amount
+	var did_level: bool = false
 	while xp >= xp_to_next_level:
 		xp -= xp_to_next_level
 		level += 1
 		xp_to_next_level = maxi(50, roundi(float(xp_to_next_level) * 1.35))
 		_apply_level_unlocks(level)
+		did_level = true
 		leveled_up.emit(level)
+	if did_level:
+		SfxManager.play("level_up")
 	xp_changed.emit(level, xp, xp_to_next_level)
 
 

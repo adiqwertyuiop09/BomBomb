@@ -47,6 +47,7 @@ func execute_blast(
 	_base_tint = _tint_for_bomb_type(bomb_type)
 
 	global_position = arena.grid_to_world(origin_cell)
+	SfxManager.play("explosion")
 	_add_flame_segment(Vector2.ZERO, TEX_CENTER, 0.0, true, HITBOX_SIZE)
 
 	var napalm_cells: Array[Vector2i] = []
@@ -121,6 +122,7 @@ func execute_boss_shockwave(origin_cell: Vector2i, blast_range: int, arena: Aren
 	_base_tint = Color(1.32, 0.45, 1.38, 1.0)
 
 	global_position = arena.grid_to_world(origin_cell)
+	SfxManager.play("explosion", -1.5, 0.85)
 	_add_flame_segment(Vector2.ZERO, TEX_CENTER, 0.0, true, HITBOX_SIZE)
 
 	var dirs: Array[Dictionary] = [
@@ -177,6 +179,7 @@ func execute_tactical_nuke(origin_cell: Vector2i, arena: Arena, planted_bombs: D
 	_base_tint = Color(1.25, 1.18, 0.85, 1.0)
 
 	global_position = arena.grid_to_world(origin_cell)
+	SfxManager.play("nuke")
 
 	for dy in range(-2, 3):
 		for dx in range(-2, 3):
@@ -213,6 +216,10 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	if visuals_root != null:
+		if _is_tactical_nuke and SettingsManager.screen_shake_enabled and _elapsed < 0.25:
+			visuals_root.position = Vector2(sin(_elapsed * 90.0) * 1.5, cos(_elapsed * 75.0) * 1.5)
+		else:
+			visuals_root.position = Vector2.ZERO
 		if _elapsed < 0.07:
 			var t_in: float = _elapsed / 0.07
 			var s: float = lerpf(0.78, 1.0, t_in)

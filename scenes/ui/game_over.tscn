@@ -142,7 +142,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 
 [node name="Card" type="PanelContainer" parent="Backdrop/CenterBox" unique_id=543284156]
-custom_minimum_size = Vector2(400, 286)
+custom_minimum_size = Vector2(500, 294)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_vfrx6")
 
@@ -221,15 +221,20 @@ theme_override_constants/separation = 12
 alignment = 1
 
 [node name="RetryStageButton" type="Button" parent="Backdrop/CenterBox/Card/Margin/VBox/ButtonsRow" unique_id=475195356]
-custom_minimum_size = Vector2(164, 42)
+custom_minimum_size = Vector2(144, 42)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_fu4wh")
 theme_override_styles/hover = SubResource("StyleBoxFlat_x6o8e")
 text = "Retry Stage"
 
 [node name="NewRunButton" type="Button" parent="Backdrop/CenterBox/Card/Margin/VBox/ButtonsRow" unique_id=964454965]
-custom_minimum_size = Vector2(152, 42)
+custom_minimum_size = Vector2(132, 42)
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_o6b8n")
 theme_override_styles/hover = SubResource("StyleBoxFlat_4583b")
 text = "New Run"
+
+[node name="MainMenuButton" type="Button" parent="Backdrop/CenterBox/Card/Margin/VBox/ButtonsRow" unique_id=22680982]
+custom_minimum_size = Vector2(136, 42)
+layout_mode = 2
+text = "Main Menu"

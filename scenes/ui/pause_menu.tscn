@@ -1,0 +1,86 @@
+[gd_scene format=3 uid="uid://dhgllrv74mi5f"]
+
+[ext_resource type="Script" uid="uid://cf0ml2wd7rct8" path="res://scripts/pause_menu.gd" id="1_f6eus"]
+[ext_resource type="PackedScene" uid="uid://c3i47eorh5w6k" path="res://scenes/ui/tutorial_panel.tscn" id="2_8uki6"]
+[ext_resource type="PackedScene" uid="uid://d1xlsujwq8an0" path="res://scenes/ui/settings_panel.tscn" id="3_0bnpd"]
+
+[node name="PauseMenu" type="CanvasLayer" unique_id=2119010092]
+process_mode = 3
+layer = 25
+visible = false
+script = ExtResource("1_f6eus")
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=1999644115]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.019607844, 0.03529412, 0.0627451, 0.8)
+
+[node name="CenterBox" type="CenterContainer" parent="Backdrop" unique_id=1099292232]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="PauseCard" type="PanelContainer" parent="Backdrop/CenterBox" unique_id=497195882]
+custom_minimum_size = Vector2(390, 390)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Backdrop/CenterBox/PauseCard" unique_id=1487385860]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 22
+
+[node name="MainVBox" type="VBoxContainer" parent="Backdrop/CenterBox/PauseCard/Margin" unique_id=1936377188]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox" unique_id=897910747]
+layout_mode = 2
+text = "PAUSED"
+horizontal_alignment = 1
+
+[node name="StageSubtitle" type="Label" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox" unique_id=1705860355]
+layout_mode = 2
+text = "STAGE 1  •  GAME PAUSED"
+horizontal_alignment = 1
+
+[node name="ButtonsBox" type="VBoxContainer" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox" unique_id=729639315]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ResumeButton" type="Button" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox/ButtonsBox" unique_id=1495836184]
+custom_minimum_size = Vector2(270, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Resume"
+
+[node name="TutorialButton" type="Button" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox/ButtonsBox" unique_id=1290170660]
+custom_minimum_size = Vector2(270, 38)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Tutorial"
+
+[node name="SettingsButton" type="Button" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox/ButtonsBox" unique_id=1270852936]
+custom_minimum_size = Vector2(270, 38)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Settings"
+
+[node name="RestartStageButton" type="Button" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox/ButtonsBox" unique_id=765268312]
+custom_minimum_size = Vector2(270, 38)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Restart Stage"
+
+[node name="MainMenuButton" type="Button" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox/ButtonsBox" unique_id=889955884]
+custom_minimum_size = Vector2(270, 38)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Main Menu"
+
+[node name="TutorialPanel" parent="." unique_id=270608721 instance=ExtResource("2_8uki6")]
+
+[node name="SettingsPanel" parent="." unique_id=596226128 instance=ExtResource("3_0bnpd")]

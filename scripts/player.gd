@@ -94,6 +94,7 @@ func take_damage(amount: int = 1) -> void:
 		return
 	GameState.hp = maxi(0, GameState.hp - maxi(1, amount))
 	_invulnerable_timer = invulnerability_duration
+	SfxManager.play("player_hurt")
 	hp_changed.emit(GameState.hp)
 	if GameState.hp <= 0:
 		velocity = Vector2.ZERO
