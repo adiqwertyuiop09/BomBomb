@@ -10,7 +10,11 @@ const CARDINAL_DIRS: Array[Vector2i] = [
 	Vector2i.LEFT,
 	Vector2i.RIGHT,
 ]
+const BODY_RADIUS: float = 16.0
 const CHASE_SPEED_MULTIPLIER: float = 1.2
+const LOS_TURN_SNAP_DIST: float = 5.0
+const STUCK_CHECK_INTERVAL: float = 0.45
+const STUCK_MIN_DISPLACEMENT: float = 2.0
 const FROST_TINT := Color(0.42, 0.96, 1.45, 1.0)
 const VOLATILE_WARNING_DURATION: float = 0.35
 
@@ -28,6 +32,9 @@ var _is_dying: bool = false
 var _is_chasing_los: bool = false
 var _last_hit_frost: bool = false
 
+var _stuck_timer: float = 0.0
+var _stuck_anchor_pos: Vector2 = Vector2.ZERO
+
 var _hp_bar_bg: ColorRect = null
 var _hp_bar_fill: ColorRect = null
 
@@ -44,22 +51,30 @@ var _rng := RandomNumberGenerator.new()
 func setup(data: ZombieData, world_pos: Vector2, arena_ref: Arena, player_ref: Node2D, bombs_dict: Dictionary, bonus_hp: int = 0) -> void:
 	zombie_data = data
 	global_position = world_pos
+	_stuck_anchor_pos = world_pos
+	_stuck_timer = 0.0
 	_arena = arena_ref
 	_player_target = player_ref
 	_planted_bombs = bombs_dict
 	_apply_zombie_data(bonus_hp)
+	if _arena != null:
+		var start_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
+		_move_dir = _choose_direction(start_cell, true)
+		_last_decision_cell = start_cell
 
 
 func _ready() -> void:
 	_rng.randomize()
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0
+	_stuck_anchor_pos = global_position
 	if _max_hp <= 1 and zombie_data != null and zombie_data.max_hp > 1:
 		_apply_zombie_data(0)
 	_ensure_mini_hp_bar()
 	if contact_hitbox != null:
 		contact_hitbox.body_entered.connect(_on_contact_body_entered)
 	if _arena != null:
-		var start_cell: Vector2i = _arena.world_to_grid(global_position)
+		var start_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
 		_move_dir = _choose_direction(start_cell, true)
 		_last_decision_cell = start_cell
 
@@ -79,7 +94,7 @@ func _process(delta: float) -> void:
 			if _volatile_warning_timer <= 0.0:
 				_volatile_warning_timer = -1.0
 				if _arena != null:
-					volatile_detonated.emit(_arena.world_to_grid(global_position))
+					volatile_detonated.emit(_arena.get_nearest_walkable_cell(global_position))
 				queue_free()
 		return
 
@@ -99,12 +114,11 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _is_dying:
+	# Pause stuck timer during intentional stationary states (dying / volatile warning / frozen)
+	if _is_dying or _freeze_timer > 0.0:
 		velocity = Vector2.ZERO
-		return
-
-	if _freeze_timer > 0.0:
-		velocity = Vector2.ZERO
+		_stuck_timer = 0.0
+		_stuck_anchor_pos = global_position
 		return
 
 	_check_player_contact()
@@ -113,7 +127,9 @@ func _physics_process(delta: float) -> void:
 	var active_speed: float = base_speed
 
 	if _arena != null:
-		var current_cell: Vector2i = _arena.world_to_grid(global_position)
+		_rescue_if_embedded_in_solid()
+
+		var current_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
 		var cell_center: Vector2 = _arena.grid_to_world(current_cell)
 		var dist_to_center: float = global_position.distance_to(cell_center)
 
@@ -125,7 +141,7 @@ func _physics_process(delta: float) -> void:
 			var los_dir: Vector2i = _get_clear_los_to_player(current_cell)
 			if los_dir != Vector2i.ZERO:
 				_is_chasing_los = true
-				if los_dir == _move_dir or dist_to_center <= 8.0:
+				if los_dir == _move_dir or dist_to_center <= LOS_TURN_SNAP_DIST:
 					_move_dir = los_dir
 			else:
 				_is_chasing_los = false
@@ -136,24 +152,84 @@ func _physics_process(delta: float) -> void:
 			active_speed *= CHASE_SPEED_MULTIPLIER
 
 		var probe_vec: Vector2 = Vector2(_move_dir) * maxf(active_speed * delta + 2.0, 4.0)
-		if _move_dir == Vector2i.ZERO or test_move(global_transform, probe_vec):
+		if _move_dir == Vector2i.ZERO or test_move(global_transform, probe_vec, null, 0.08, true):
 			_move_dir = _choose_direction(current_cell, true)
 			_last_decision_cell = current_cell
 
+		# FPS-safe velocity-based perpendicular lane alignment (never mutates global_position)
+		var safe_delta: float = maxf(delta, 0.0001)
+		var align_speed: float = active_speed * 1.6
 		if _move_dir.x != 0:
-			global_position.y = move_toward(global_position.y, cell_center.y, active_speed * 1.6 * delta)
+			var perp_vy: float = clampf((cell_center.y - global_position.y) / safe_delta, -align_speed, align_speed)
+			velocity = Vector2(float(_move_dir.x) * active_speed, perp_vy)
 		elif _move_dir.y != 0:
-			global_position.x = move_toward(global_position.x, cell_center.x, active_speed * 1.6 * delta)
+			var perp_vx: float = clampf((cell_center.x - global_position.x) / safe_delta, -align_speed, align_speed)
+			velocity = Vector2(perp_vx, float(_move_dir.y) * active_speed)
+		else:
+			velocity = Vector2.ZERO
+	else:
+		velocity = Vector2(_move_dir) * active_speed
 
 	if visual_sprite != null and _move_dir.x != 0:
 		visual_sprite.flip_h = _move_dir.x < 0
 
-	velocity = Vector2(_move_dir) * active_speed
 	move_and_slide()
 
-	if get_slide_collision_count() > 0 and _arena != null:
-		var cell_now: Vector2i = _arena.world_to_grid(global_position)
-		_move_dir = _choose_direction(cell_now, true)
+	if _arena != null:
+		if _arena.is_world_outside_interior_bounds(global_position, BODY_RADIUS):
+			global_position = _arena.clamp_world_to_interior_bounds(global_position, BODY_RADIUS)
+
+		if _move_dir != Vector2i.ZERO and _has_blocking_slide_collision(_move_dir):
+			var cell_now: Vector2i = _arena.get_nearest_walkable_cell(global_position)
+			_move_dir = _choose_direction(cell_now, true)
+			_last_decision_cell = cell_now
+
+		_tick_stuck_watchdog(delta)
+
+
+func _rescue_if_embedded_in_solid() -> void:
+	if _arena == null:
+		return
+	var raw_cell: Vector2i = _arena.world_to_grid(global_position)
+	if not _arena.is_interior_cell(raw_cell) or _arena.is_cell_solid(raw_cell):
+		var safe_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
+		global_position = _arena.grid_to_world(safe_cell)
+		_last_decision_cell = Vector2i(-999, -999)
+	elif _arena.is_world_outside_interior_bounds(global_position, BODY_RADIUS):
+		global_position = _arena.clamp_world_to_interior_bounds(global_position, BODY_RADIUS)
+
+
+func _tick_stuck_watchdog(delta: float) -> void:
+	# Pause watchdog if legitimately boxed in on all 4 sides (_move_dir == ZERO)
+	if _move_dir == Vector2i.ZERO:
+		_stuck_timer = 0.0
+		_stuck_anchor_pos = global_position
+		return
+
+	if global_position.distance_to(_stuck_anchor_pos) >= STUCK_MIN_DISPLACEMENT:
+		_stuck_anchor_pos = global_position
+		_stuck_timer = 0.0
+		return
+
+	_stuck_timer += delta
+	if _stuck_timer >= STUCK_CHECK_INTERVAL:
+		_stuck_timer = 0.0
+		_stuck_anchor_pos = global_position
+		# Only nudge position if actually inside a solid tile or out of interior bounds;
+		# never teleport past bombs/walls when standing on a walkable floor tile.
+		_rescue_if_embedded_in_solid()
+		var walkable_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
+		_last_decision_cell = Vector2i(-999, -999)
+		_move_dir = _choose_direction(walkable_cell, true)
+
+
+func _has_blocking_slide_collision(dir: Vector2i) -> bool:
+	var dir_vec := Vector2(dir)
+	for i in range(get_slide_collision_count()):
+		var col: KinematicCollision2D = get_slide_collision(i)
+		if col != null and col.get_normal().dot(dir_vec) < -0.35:
+			return true
+	return false
 
 
 func apply_freeze(duration_sec: float = 3.0) -> void:
@@ -161,6 +237,7 @@ func apply_freeze(duration_sec: float = 3.0) -> void:
 		return
 	_freeze_timer = maxf(_freeze_timer, duration_sec)
 	velocity = Vector2.ZERO
+	_stuck_timer = 0.0
 	if visual_sprite != null and _flash_timer <= 0.0:
 		visual_sprite.modulate = FROST_TINT
 
@@ -319,7 +396,7 @@ func _get_clear_los_to_player(from_cell: Vector2i) -> Vector2i:
 	if _arena == null or _player_target == null or not is_instance_valid(_player_target):
 		return Vector2i.ZERO
 
-	var player_cell: Vector2i = _arena.world_to_grid(_player_target.global_position)
+	var player_cell: Vector2i = _arena.get_nearest_walkable_cell(_player_target.global_position)
 	if player_cell == from_cell:
 		return Vector2i.ZERO
 

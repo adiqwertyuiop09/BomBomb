@@ -22,7 +22,7 @@ shape = SubResource("RectangleShape2D_fscv5")
 
 [node name="PassThroughArea" type="Area2D" parent="." unique_id=992396027]
 collision_layer = 0
-collision_mask = 2
+collision_mask = 6
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="PassThroughArea" unique_id=2090675958]

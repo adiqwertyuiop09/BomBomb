@@ -3,8 +3,10 @@ extends StaticBody2D
 
 signal detonated(bomb: Bomb, cell: Vector2i, world_pos: Vector2, range_tiles: int, bomb_type_id: int)
 
-const SOLID_LOCK_DISTANCE: float = 40.0
+const SOLID_LOCK_DISTANCE: float = 41.0
 const CHAIN_DETONATION_DELAY: float = 0.06
+const FOOTPRINT_QUERY_SIZE := Vector2(44.0, 44.0)
+const ACTOR_COLLISION_MASK: int = 6 # Layer 2 (Player) | Layer 4 (Zombies & Bosses)
 
 const TEX_CLASSIC: Texture2D = preload("res://assets/sprites/bomb_placed.png")
 const TEX_SPIKE: Texture2D = preload("res://assets/sprites/bomb_placed_spike.png")
@@ -21,8 +23,7 @@ var bomb_type: int = GameState.BombType.CLASSIC
 var _elapsed: float = 0.0
 var _has_exploded: bool = false
 var _chain_scheduled: bool = false
-var _owner_body: PhysicsBody2D = null
-var _owner_cleared: bool = true
+var _passthrough_bodies: Array[PhysicsBody2D] = []
 
 @onready var visual_sprite: Sprite2D = $Sprite2D
 @onready var pass_through_area: Area2D = $PassThroughArea
@@ -35,13 +36,11 @@ func setup(cell: Vector2i, world_pos: Vector2, range_tiles: int, placer: Physics
 	bomb_type = clampi(type_id, 1, 5)
 	_apply_bomb_visual()
 
-	if placer != null:
-		_owner_body = placer
-		_owner_cleared = false
-		add_collision_exception_with(placer)
+	if placer != null and is_instance_valid(placer):
+		_grant_passthrough(placer)
 		SfxManager.play("bomb_place")
-	else:
-		_owner_cleared = true
+
+	_register_initial_overlapping_bodies()
 
 
 func _ready() -> void:
@@ -51,16 +50,9 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if _owner_cleared:
+	if _passthrough_bodies.is_empty():
 		return
-	if _owner_body == null or not is_instance_valid(_owner_body):
-		_owner_cleared = true
-		return
-
-	var dx: float = absf(_owner_body.global_position.x - global_position.x)
-	var dy: float = absf(_owner_body.global_position.y - global_position.y)
-	if dx >= SOLID_LOCK_DISTANCE or dy >= SOLID_LOCK_DISTANCE:
-		_lock_solid_for_owner()
+	_update_passthrough_exceptions()
 
 
 func _process(delta: float) -> void:
@@ -95,6 +87,10 @@ func is_remote_c4() -> bool:
 	return bomb_type == GameState.BombType.REMOTE_C4
 
 
+func has_passthrough_for(body: PhysicsBody2D) -> bool:
+	return body != null and is_instance_valid(body) and body in _passthrough_bodies
+
+
 func trigger_chain_detonation() -> void:
 	if _has_exploded or _chain_scheduled:
 		return
@@ -115,11 +111,86 @@ func detonate() -> void:
 	if _has_exploded:
 		return
 	_has_exploded = true
-	if not _owner_cleared and _owner_body != null and is_instance_valid(_owner_body):
-		remove_collision_exception_with(_owner_body)
-		_owner_cleared = true
+	_clear_all_passthrough_exceptions()
 	detonated.emit(self, grid_cell, global_position, blast_range, bomb_type)
 	queue_free()
+
+
+func _register_initial_overlapping_bodies() -> void:
+	if not is_inside_tree():
+		return
+
+	# 1. Synchronous physics-server shape query for any Player/Zombie/Boss overlapping bomb footprint
+	var world: World2D = get_world_2d()
+	if world != null and world.direct_space_state != null:
+		var query_shape := RectangleShape2D.new()
+		query_shape.size = FOOTPRINT_QUERY_SIZE
+		var params := PhysicsShapeQueryParameters2D.new()
+		params.shape = query_shape
+		params.transform = Transform2D(0.0, global_position)
+		params.collision_mask = ACTOR_COLLISION_MASK
+		params.collide_with_bodies = true
+		params.collide_with_areas = false
+		params.exclude = [get_rid()]
+		var hits: Array[Dictionary] = world.direct_space_state.intersect_shape(params, 32)
+		for hit in hits:
+			var col_obj: Variant = hit.get("collider")
+			if col_obj is PhysicsBody2D and is_instance_valid(col_obj):
+				_grant_passthrough(col_obj as PhysicsBody2D)
+
+	# 2. Synchronous live group footprint check (catches actors spawned/moved on this exact frame)
+	var tree := get_tree()
+	if tree != null:
+		for group_name in ["player", "zombies", "bosses"]:
+			for node in tree.get_nodes_in_group(group_name):
+				if node != null and is_instance_valid(node) and node is PhysicsBody2D:
+					var body := node as PhysicsBody2D
+					var dx: float = absf(body.global_position.x - global_position.x)
+					var dy: float = absf(body.global_position.y - global_position.y)
+					if dx < SOLID_LOCK_DISTANCE and dy < SOLID_LOCK_DISTANCE:
+						_grant_passthrough(body)
+
+
+func _grant_passthrough(body: PhysicsBody2D) -> void:
+	if body == null or not is_instance_valid(body) or body == self:
+		return
+	if body in _passthrough_bodies:
+		return
+	_passthrough_bodies.append(body)
+	add_collision_exception_with(body)
+
+
+func _update_passthrough_exceptions() -> void:
+	for i in range(_passthrough_bodies.size() - 1, -1, -1):
+		var body: PhysicsBody2D = _passthrough_bodies[i]
+		if body == null or not is_instance_valid(body):
+			_passthrough_bodies.remove_at(i)
+			continue
+		var dx: float = absf(body.global_position.x - global_position.x)
+		var dy: float = absf(body.global_position.y - global_position.y)
+		if dx >= SOLID_LOCK_DISTANCE or dy >= SOLID_LOCK_DISTANCE:
+			remove_collision_exception_with(body)
+			_passthrough_bodies.remove_at(i)
+
+
+func _clear_all_passthrough_exceptions() -> void:
+	for body in _passthrough_bodies:
+		if body != null and is_instance_valid(body):
+			remove_collision_exception_with(body)
+	_passthrough_bodies.clear()
+
+
+func _on_pass_through_body_exited(body: Node2D) -> void:
+	if body == null or not is_instance_valid(body) or not (body is PhysicsBody2D):
+		return
+	var phys_body := body as PhysicsBody2D
+	if phys_body not in _passthrough_bodies:
+		return
+	var dx: float = absf(phys_body.global_position.x - global_position.x)
+	var dy: float = absf(phys_body.global_position.y - global_position.y)
+	if dx >= SOLID_LOCK_DISTANCE or dy >= SOLID_LOCK_DISTANCE:
+		remove_collision_exception_with(phys_body)
+		_passthrough_bodies.erase(phys_body)
 
 
 func _apply_bomb_visual() -> void:
@@ -144,19 +215,3 @@ func _get_fuse_flash_color(progress: float) -> Color:
 	if bomb_type == GameState.BombType.NAPALM:
 		return Color(1.3, 0.55, 0.2, 1.0)
 	return Color(1.0, lerpf(0.82, 0.32, progress), lerpf(0.75, 0.25, progress), 1.0)
-
-
-func _on_pass_through_body_exited(body: Node2D) -> void:
-	if not _owner_cleared and body == _owner_body and is_instance_valid(_owner_body):
-		var dx: float = absf(_owner_body.global_position.x - global_position.x)
-		var dy: float = absf(_owner_body.global_position.y - global_position.y)
-		if dx >= SOLID_LOCK_DISTANCE - 2.0 or dy >= SOLID_LOCK_DISTANCE - 2.0:
-			_lock_solid_for_owner()
-
-
-func _lock_solid_for_owner() -> void:
-	if _owner_cleared:
-		return
-	_owner_cleared = true
-	if _owner_body != null and is_instance_valid(_owner_body):
-		remove_collision_exception_with(_owner_body)

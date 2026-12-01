@@ -29,6 +29,7 @@ var _invulnerable_timer: float = 0.0
 
 func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0
 	move_speed = GameState.move_speed
 	GameState.move_speed_changed.connect(_on_game_state_move_speed_changed)
 	GameState.leveled_up.connect(_on_game_state_leveled_up)

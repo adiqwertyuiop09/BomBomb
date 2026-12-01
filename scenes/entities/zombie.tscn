@@ -4,8 +4,8 @@
 [ext_resource type="Resource" uid="uid://dn4ei6u262v50" path="res://resources/zombies/shambler.tres" id="2_47c00"]
 [ext_resource type="Texture2D" uid="uid://bmm3yyqx8qgwe" path="res://assets/sprites/zombie_shambler.png" id="3_8iiss"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_q0vya"]
-size = Vector2(34, 34)
+[sub_resource type="CircleShape2D" id="CircleShape2D_asks5"]
+radius = 16.0
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_8xkb4"]
 size = Vector2(30, 30)
@@ -14,6 +14,7 @@ size = Vector2(30, 30)
 z_index = 2
 collision_layer = 4
 motion_mode = 1
+wall_min_slide_angle = 0.0
 script = ExtResource("1_asks5")
 zombie_data = ExtResource("2_47c00")
 
@@ -21,7 +22,7 @@ zombie_data = ExtResource("2_47c00")
 texture = ExtResource("3_8iiss")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=909111888]
-shape = SubResource("RectangleShape2D_q0vya")
+shape = SubResource("CircleShape2D_asks5")
 
 [node name="ContactHitbox" type="Area2D" parent="." unique_id=1619286245]
 collision_layer = 0

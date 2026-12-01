@@ -14,8 +14,10 @@ script = ExtResource("1_jyhfs")
 
 [node name="Backdrop" type="ColorRect" parent="." unique_id=912904417]
 z_index = -10
-offset_right = 1152.0
-offset_bottom = 648.0
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 1172.0
+offset_bottom = 668.0
 mouse_filter = 2
 color = Color(0.043137256, 0.0627451, 0.09019608, 1)
 
@@ -35,3 +37,6 @@ position = Vector2(240, 132)
 [node name="Victory" parent="." unique_id=196661693 instance=ExtResource("7_o6xl0")]
 
 [node name="PauseMenu" parent="." unique_id=2119010092 instance=ExtResource("8_tipki")]
+
+[node name="WorldCamera" type="Camera2D" parent="." unique_id=303037275]
+anchor_mode = 0

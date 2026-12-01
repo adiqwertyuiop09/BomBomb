@@ -38,10 +38,17 @@ var _shake_rng := RandomNumberGenerator.new()
 @onready var supply_shop: SupplyShop = $SupplyShop
 @onready var victory_overlay: VictoryOverlay = $Victory
 @onready var pause_menu: PauseMenu = $PauseMenu
+@onready var world_camera: Camera2D = $WorldCamera
 
 
 func _ready() -> void:
 	get_tree().paused = false
+	position = Vector2.ZERO
+	if world_camera != null:
+		world_camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
+		world_camera.position = Vector2.ZERO
+		world_camera.offset = Vector2.ZERO
+		world_camera.enabled = true
 	_shake_rng.randomize()
 
 	if not SettingsManager.screen_shake_toggled.is_connected(_on_screen_shake_toggled):
@@ -102,18 +109,18 @@ func _process(delta: float) -> void:
 	if _shake_timer > 0.0:
 		if not SettingsManager.screen_shake_enabled:
 			_shake_timer = 0.0
-			position = Vector2.ZERO
+			_set_camera_shake_offset(Vector2.ZERO)
 		else:
 			_shake_timer = maxf(0.0, _shake_timer - delta)
 			if _shake_timer <= 0.0:
-				position = Vector2.ZERO
+				_set_camera_shake_offset(Vector2.ZERO)
 			else:
 				var decay: float = _shake_timer / maxf(0.01, _shake_duration)
 				var mag: float = _shake_strength * decay
-				position = Vector2(
+				_set_camera_shake_offset(Vector2(
 					_shake_rng.randf_range(-mag, mag),
 					_shake_rng.randf_range(-mag, mag)
-				)
+				))
 
 
 func start_stage(stage_num: int) -> void:
@@ -125,6 +132,7 @@ func start_stage(stage_num: int) -> void:
 	_summoned_minions.clear()
 	_shake_timer = 0.0
 	position = Vector2.ZERO
+	_set_camera_shake_offset(Vector2.ZERO)
 	GameState.current_stage = stage_num
 
 	_clear_dynamic_entities()
@@ -295,12 +303,20 @@ func _on_boss_summon_minions(use_sprinter: bool, count: int) -> void:
 
 	var to_spawn: int = mini(count, slots_available)
 	var candidate_cells: Array[Vector2i] = []
-	var player_cell: Vector2i = arena.world_to_grid(player.global_position) if player != null else PLAYER_START_TILE
+	var player_cell: Vector2i = arena.get_nearest_walkable_cell(player.global_position) if player != null else PLAYER_START_TILE
+
+	var occupied_cells: Dictionary = {}
+	if active_boss != null and is_instance_valid(active_boss):
+		occupied_cells[arena.get_nearest_walkable_cell(active_boss.global_position)] = true
+	if entities_root != null:
+		for child in entities_root.get_children():
+			if child is Zombie and is_instance_valid(child) and not (child as Zombie)._is_dying:
+				occupied_cells[arena.get_nearest_walkable_cell((child as Node2D).global_position)] = true
 
 	for y in range(1, Arena.GRID_HEIGHT - 1):
 		for x in range(1, Arena.GRID_WIDTH - 1):
 			var c := Vector2i(x, y)
-			if arena.is_cell_solid(c) or _planted_bombs.has(c):
+			if arena.is_cell_solid(c) or _planted_bombs.has(c) or occupied_cells.has(c):
 				continue
 			if Vector2(c - player_cell).length() >= 3.0:
 				candidate_cells.append(c)
@@ -364,6 +380,7 @@ func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 	zombies_remaining = 0
 	position = Vector2.ZERO
 	_shake_timer = 0.0
+	_set_camera_shake_offset(Vector2.ZERO)
 	_summoned_minions.clear()
 	_planted_bombs.clear()
 
@@ -540,7 +557,7 @@ func _on_player_ultimate_requested(_world_pos: Vector2) -> void:
 	if not GameState.consume_ultimate():
 		return
 
-	var center_cell: Vector2i = arena.world_to_grid(player.global_position)
+	var center_cell: Vector2i = arena.get_nearest_walkable_cell(player.global_position)
 	var nuke := EXPLOSION_SCENE.instantiate() as Explosion
 	if nuke == null:
 		return
@@ -573,7 +590,7 @@ func _on_bomb_detonated(bomb: Bomb, cell: Vector2i, _world_pos: Vector2, range_t
 func _trigger_screen_shake(strength: float, duration_sec: float) -> void:
 	if not SettingsManager.screen_shake_enabled:
 		_shake_timer = 0.0
-		position = Vector2.ZERO
+		_set_camera_shake_offset(Vector2.ZERO)
 		return
 	_shake_strength = strength
 	_shake_duration = duration_sec
@@ -583,7 +600,13 @@ func _trigger_screen_shake(strength: float, duration_sec: float) -> void:
 func _on_screen_shake_toggled(enabled: bool) -> void:
 	if not enabled:
 		_shake_timer = 0.0
-		position = Vector2.ZERO
+		_set_camera_shake_offset(Vector2.ZERO)
+
+
+func _set_camera_shake_offset(offset_vec: Vector2) -> void:
+	position = Vector2.ZERO
+	if world_camera != null:
+		world_camera.offset = offset_vec
 
 
 func _clear_dynamic_entities() -> void:
@@ -623,6 +646,7 @@ func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, 
 	_is_game_over = true
 	position = Vector2.ZERO
 	_shake_timer = 0.0
+	_set_camera_shake_offset(Vector2.ZERO)
 
 	if pause_menu != null and pause_menu.visible:
 		pause_menu.close_pause_menu()

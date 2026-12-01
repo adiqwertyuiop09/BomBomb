@@ -192,6 +192,60 @@ func is_cell_in_bounds(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.x < GRID_WIDTH and cell.y >= 0 and cell.y < GRID_HEIGHT
 
 
+func is_interior_cell(cell: Vector2i) -> bool:
+	return cell.x >= 1 and cell.x <= GRID_WIDTH - 2 and cell.y >= 1 and cell.y <= GRID_HEIGHT - 2
+
+
+func is_world_outside_interior_bounds(world_pos: Vector2, body_radius: float = 16.0) -> bool:
+	var local_pos: Vector2 = to_local(world_pos)
+	var min_x: float = float(TILE_SIZE) + body_radius
+	var max_x: float = float((GRID_WIDTH - 1) * TILE_SIZE) - body_radius
+	var min_y: float = float(TILE_SIZE) + body_radius
+	var max_y: float = float((GRID_HEIGHT - 1) * TILE_SIZE) - body_radius
+	return (
+		local_pos.x < min_x - 0.05
+		or local_pos.x > max_x + 0.05
+		or local_pos.y < min_y - 0.05
+		or local_pos.y > max_y + 0.05
+	)
+
+
+func clamp_world_to_interior_bounds(world_pos: Vector2, body_radius: float = 16.0) -> Vector2:
+	var local_pos: Vector2 = to_local(world_pos)
+	var min_x: float = float(TILE_SIZE) + body_radius
+	var max_x: float = float((GRID_WIDTH - 1) * TILE_SIZE) - body_radius
+	var min_y: float = float(TILE_SIZE) + body_radius
+	var max_y: float = float((GRID_HEIGHT - 1) * TILE_SIZE) - body_radius
+	var clamped_local := Vector2(
+		clampf(local_pos.x, min_x, max_x),
+		clampf(local_pos.y, min_y, max_y)
+	)
+	return to_global(clamped_local)
+
+
+func get_nearest_walkable_cell(world_pos: Vector2) -> Vector2i:
+	var raw_cell: Vector2i = world_to_grid(world_pos)
+	var clamped := Vector2i(
+		clampi(raw_cell.x, 1, GRID_WIDTH - 2),
+		clampi(raw_cell.y, 1, GRID_HEIGHT - 2)
+	)
+	if not is_cell_solid(clamped):
+		return clamped
+
+	var best_cell := PLAYER_START_CELL
+	var best_dist: float = INF
+	for y in range(1, GRID_HEIGHT - 1):
+		for x in range(1, GRID_WIDTH - 1):
+			var c := Vector2i(x, y)
+			if is_cell_solid(c):
+				continue
+			var d: float = grid_to_world(c).distance_squared_to(world_pos)
+			if d < best_dist:
+				best_dist = d
+				best_cell = c
+	return best_cell
+
+
 func is_outer_border_cell(cell: Vector2i) -> bool:
 	return cell.x <= 0 or cell.x >= GRID_WIDTH - 1 or cell.y <= 0 or cell.y >= GRID_HEIGHT - 1
 

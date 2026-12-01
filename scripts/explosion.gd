@@ -39,6 +39,9 @@ func execute_blast(
 	if arena == null:
 		return
 
+	if not arena.is_cell_in_bounds(origin_cell) or arena.is_cell_indestructible(origin_cell):
+		origin_cell = arena.get_nearest_walkable_cell(arena.grid_to_world(origin_cell))
+
 	bomb_type = bomb_type_id
 	_is_tactical_nuke = false
 	_player_immune = false
@@ -114,6 +117,9 @@ func execute_blast(
 func execute_boss_shockwave(origin_cell: Vector2i, blast_range: int, arena: Arena, planted_bombs: Dictionary) -> void:
 	if arena == null:
 		return
+
+	if not arena.is_cell_in_bounds(origin_cell) or arena.is_cell_indestructible(origin_cell):
+		origin_cell = arena.get_nearest_walkable_cell(arena.grid_to_world(origin_cell))
 
 	_is_tactical_nuke = false
 	_player_immune = false

@@ -18,8 +18,13 @@ signal died(boss: Boss)
 signal summon_minions_requested(use_sprinter: bool, count: int)
 signal shockwave_requested(center_cell: Vector2i, blast_range: int)
 
+const BODY_RADIUS: float = 17.0
 const HIT_INVULN_DURATION: float = 0.4
 const BOSS_FREEZE_MAX: float = 1.5
+const CHARGE_SPEED: float = 255.0
+const CHARGE_ALIGN_SPEED: float = 260.0
+const STUCK_CHECK_INTERVAL: float = 0.45
+const STUCK_MIN_DISPLACEMENT: float = 2.0
 const FROST_TINT := Color(0.45, 0.96, 1.45, 1.0)
 const ENRAGED_TINT := Color(1.38, 0.52, 0.76, 1.0)
 
@@ -47,6 +52,9 @@ var _flash_timer: float = 0.0
 var _freeze_timer: float = 0.0
 var _is_dying: bool = false
 
+var _stuck_timer: float = 0.0
+var _stuck_anchor_pos: Vector2 = Vector2.ZERO
+
 # Juggernaut state
 var _jug_state: JuggernautState = JuggernautState.PATROL
 var _jug_timer: float = 0.0
@@ -72,20 +80,28 @@ var _rng := RandomNumberGenerator.new()
 func setup(kind: BossKind, world_pos: Vector2, arena_ref: Arena, player_ref: Node2D, bombs_dict: Dictionary) -> void:
 	boss_kind = kind
 	global_position = world_pos
+	_stuck_anchor_pos = world_pos
+	_stuck_timer = 0.0
 	_arena = arena_ref
 	_player_target = player_ref
 	_planted_bombs = bombs_dict
 	_configure_boss_stats()
+	if _arena != null:
+		var start_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
+		_move_dir = _choose_patrol_direction(start_cell, true)
+		_last_decision_cell = start_cell
 
 
 func _ready() -> void:
 	_rng.randomize()
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0
+	_stuck_anchor_pos = global_position
 	_configure_boss_stats()
 	if contact_hitbox != null:
 		contact_hitbox.body_entered.connect(_on_contact_body_entered)
 	if _arena != null:
-		var start_cell: Vector2i = _arena.world_to_grid(global_position)
+		var start_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
 		_move_dir = _choose_patrol_direction(start_cell, true)
 		_last_decision_cell = start_cell
 	hp_updated.emit(get_boss_display_name(), current_hp, max_hp)
@@ -115,6 +131,7 @@ func apply_freeze(duration_sec: float = 3.0) -> void:
 	var resisted: float = minf(duration_sec, BOSS_FREEZE_MAX)
 	_freeze_timer = maxf(_freeze_timer, resisted)
 	velocity = Vector2.ZERO
+	_stuck_timer = 0.0
 
 
 func take_damage(amount: int = 1, is_frost: bool = false) -> void:
@@ -153,12 +170,10 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _is_dying:
+	# Pause stuck timer during dying or freeze stationary states
+	if _is_dying or _freeze_timer > 0.0:
 		velocity = Vector2.ZERO
-		return
-
-	if _freeze_timer > 0.0:
-		velocity = Vector2.ZERO
+		_reset_stuck_watchdog()
 		return
 
 	_check_player_contact()
@@ -183,48 +198,71 @@ func _tick_juggernaut(delta: float) -> void:
 					_jug_state = JuggernautState.TELEGRAPH
 					_jug_timer = 0.6
 					velocity = Vector2.ZERO
+					_reset_stuck_watchdog()
 					SfxManager.play("boss_telegraph")
 					return
 				_charge_cooldown = 1.0
 			_move_along_corridors(68.0, delta)
 
 		JuggernautState.TELEGRAPH:
+			# Intentional stationary state — keep stuck timer paused
 			velocity = Vector2.ZERO
+			_reset_stuck_watchdog()
 			_jug_timer -= delta
 			if _jug_timer <= 0.0:
 				_jug_state = JuggernautState.CHARGE
 
 		JuggernautState.CHARGE:
-			var current_cell: Vector2i = _arena.world_to_grid(global_position)
+			_rescue_if_embedded_in_solid()
+			var current_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
 			var cell_center: Vector2 = _arena.grid_to_world(current_cell)
+
+			# Pre-slide soft brick smash with frame-spike step buffer
+			var ahead_cell: Vector2i = current_cell + _charge_dir
+			var smash_reach: float = float(Arena.TILE_SIZE) + CHARGE_SPEED * delta + 4.0
+			if _arena.is_cell_destructible(ahead_cell) and global_position.distance_to(_arena.grid_to_world(ahead_cell)) <= smash_reach:
+				_arena.destroy_brick_at(ahead_cell)
+
+			# FPS-safe velocity-based lane alignment (no direct global_position mutation)
+			var safe_delta: float = maxf(delta, 0.0001)
 			if _charge_dir.x != 0:
-				global_position.y = move_toward(global_position.y, cell_center.y, 260.0 * delta)
+				var perp_vy: float = clampf((cell_center.y - global_position.y) / safe_delta, -CHARGE_ALIGN_SPEED, CHARGE_ALIGN_SPEED)
+				velocity = Vector2(float(_charge_dir.x) * CHARGE_SPEED, perp_vy)
 				if visual_sprite != null:
 					visual_sprite.flip_h = _charge_dir.x < 0
 			elif _charge_dir.y != 0:
-				global_position.x = move_toward(global_position.x, cell_center.x, 260.0 * delta)
+				var perp_vx: float = clampf((cell_center.x - global_position.x) / safe_delta, -CHARGE_ALIGN_SPEED, CHARGE_ALIGN_SPEED)
+				velocity = Vector2(perp_vx, float(_charge_dir.y) * CHARGE_SPEED)
 
-			# Smash through soft bricks directly in charge path
-			var ahead_cell: Vector2i = current_cell + _charge_dir
-			if _arena.is_cell_destructible(ahead_cell) and global_position.distance_to(_arena.grid_to_world(ahead_cell)) <= 44.0:
-				_arena.destroy_brick_at(ahead_cell)
-
-			velocity = Vector2(_charge_dir) * 255.0
 			move_and_slide()
 
-			if get_slide_collision_count() > 0 or test_move(global_transform, Vector2(_charge_dir) * 4.0):
+			if _arena.is_world_outside_interior_bounds(global_position, BODY_RADIUS):
+				global_position = _arena.clamp_world_to_interior_bounds(global_position, BODY_RADIUS)
+
+			# If a frame spike grazed a soft brick, smash it rather than falsely stunning
+			var post_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
+			var post_ahead: Vector2i = post_cell + _charge_dir
+			if _arena.is_cell_destructible(post_ahead) and global_position.distance_to(_arena.grid_to_world(post_ahead)) <= smash_reach:
+				_arena.destroy_brick_at(post_ahead)
+			elif _has_blocking_slide_collision(_charge_dir) or test_move(global_transform, Vector2(_charge_dir) * 4.0, null, 0.08, true):
 				_jug_state = JuggernautState.STUNNED
 				_jug_timer = 1.5
 				velocity = Vector2.ZERO
+				_reset_stuck_watchdog()
+			else:
+				_tick_stuck_watchdog(delta, _charge_dir)
 
 		JuggernautState.STUNNED:
+			# Intentional stationary state — keep stuck timer paused
 			velocity = Vector2.ZERO
+			_reset_stuck_watchdog()
 			_jug_timer -= delta
 			if _jug_timer <= 0.0:
 				_jug_state = JuggernautState.PATROL
 				_charge_cooldown = 2.6
-				var cell_after: Vector2i = _arena.world_to_grid(global_position)
+				var cell_after: Vector2i = _arena.get_nearest_walkable_cell(global_position)
 				_move_dir = _choose_patrol_direction(cell_after, true)
+				_last_decision_cell = cell_after
 
 
 func _tick_abomination_king(delta: float) -> void:
@@ -244,10 +282,12 @@ func _tick_abomination_king(delta: float) -> void:
 	# Phase 2 Shockwave telegraph & 3-tile cross hazard every 6 seconds
 	if _is_enraged:
 		if _king_telegraph_timer > 0.0:
+			# Intentional stationary cast pause — keep stuck timer paused
 			velocity = Vector2.ZERO
+			_reset_stuck_watchdog()
 			_king_telegraph_timer -= delta
 			if _king_telegraph_timer <= 0.0:
-				var boss_cell: Vector2i = _arena.world_to_grid(global_position)
+				var boss_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
 				shockwave_requested.emit(boss_cell, 3)
 			return
 
@@ -256,6 +296,7 @@ func _tick_abomination_king(delta: float) -> void:
 			_shockwave_cooldown = 6.0
 			_king_telegraph_timer = 0.65
 			velocity = Vector2.ZERO
+			_reset_stuck_watchdog()
 			SfxManager.play("boss_telegraph")
 			return
 
@@ -267,7 +308,9 @@ func _move_along_corridors(active_speed: float, delta: float) -> void:
 	if _arena == null:
 		return
 
-	var current_cell: Vector2i = _arena.world_to_grid(global_position)
+	_rescue_if_embedded_in_solid()
+
+	var current_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
 	var cell_center: Vector2 = _arena.grid_to_world(current_cell)
 	var dist_to_center: float = global_position.distance_to(cell_center)
 
@@ -276,34 +319,98 @@ func _move_along_corridors(active_speed: float, delta: float) -> void:
 		_move_dir = _choose_patrol_direction(current_cell, false)
 
 	var probe_vec: Vector2 = Vector2(_move_dir) * maxf(active_speed * delta + 2.0, 4.0)
-	if _move_dir == Vector2i.ZERO or test_move(global_transform, probe_vec):
+	if _move_dir == Vector2i.ZERO or test_move(global_transform, probe_vec, null, 0.08, true):
 		_move_dir = _choose_patrol_direction(current_cell, true)
 		_last_decision_cell = current_cell
 
+	# FPS-safe velocity-based perpendicular lane alignment (no direct global_position mutation)
+	var safe_delta: float = maxf(delta, 0.0001)
+	var align_speed: float = active_speed * 1.6
 	if _move_dir.x != 0:
-		global_position.y = move_toward(global_position.y, cell_center.y, active_speed * 1.6 * delta)
+		var perp_vy: float = clampf((cell_center.y - global_position.y) / safe_delta, -align_speed, align_speed)
+		velocity = Vector2(float(_move_dir.x) * active_speed, perp_vy)
 		if visual_sprite != null:
 			visual_sprite.flip_h = _move_dir.x < 0
 	elif _move_dir.y != 0:
-		global_position.x = move_toward(global_position.x, cell_center.x, active_speed * 1.6 * delta)
+		var perp_vx: float = clampf((cell_center.x - global_position.x) / safe_delta, -align_speed, align_speed)
+		velocity = Vector2(perp_vx, float(_move_dir.y) * active_speed)
+	else:
+		velocity = Vector2.ZERO
 
-	velocity = Vector2(_move_dir) * active_speed
 	move_and_slide()
 
-	if get_slide_collision_count() > 0:
-		var cell_now: Vector2i = _arena.world_to_grid(global_position)
+	if _arena.is_world_outside_interior_bounds(global_position, BODY_RADIUS):
+		global_position = _arena.clamp_world_to_interior_bounds(global_position, BODY_RADIUS)
+
+	if _move_dir != Vector2i.ZERO and _has_blocking_slide_collision(_move_dir):
+		var cell_now: Vector2i = _arena.get_nearest_walkable_cell(global_position)
 		_move_dir = _choose_patrol_direction(cell_now, true)
+		_last_decision_cell = cell_now
+
+	_tick_stuck_watchdog(delta, _move_dir)
+
+
+func _rescue_if_embedded_in_solid() -> void:
+	if _arena == null:
+		return
+	var raw_cell: Vector2i = _arena.world_to_grid(global_position)
+	if not _arena.is_interior_cell(raw_cell) or _arena.is_cell_solid(raw_cell):
+		var safe_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
+		global_position = _arena.grid_to_world(safe_cell)
+		_last_decision_cell = Vector2i(-999, -999)
+	elif _arena.is_world_outside_interior_bounds(global_position, BODY_RADIUS):
+		global_position = _arena.clamp_world_to_interior_bounds(global_position, BODY_RADIUS)
+
+
+func _reset_stuck_watchdog() -> void:
+	_stuck_timer = 0.0
+	_stuck_anchor_pos = global_position
+
+
+func _tick_stuck_watchdog(delta: float, intended_dir: Vector2i) -> void:
+	# Pause stuck timer if legitimately boxed in on all 4 sides
+	if intended_dir == Vector2i.ZERO:
+		_reset_stuck_watchdog()
+		return
+
+	if global_position.distance_to(_stuck_anchor_pos) >= STUCK_MIN_DISPLACEMENT:
+		_reset_stuck_watchdog()
+		return
+
+	_stuck_timer += delta
+	if _stuck_timer >= STUCK_CHECK_INTERVAL:
+		_reset_stuck_watchdog()
+		# Only nudge position if actually inside a solid tile or out of interior bounds;
+		# never teleport past bombs/walls when standing on a walkable floor tile.
+		_rescue_if_embedded_in_solid()
+		var walkable_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
+		_last_decision_cell = Vector2i(-999, -999)
+		if boss_kind == BossKind.JUGGERNAUT and _jug_state == JuggernautState.CHARGE:
+			_jug_state = JuggernautState.STUNNED
+			_jug_timer = 1.5
+			velocity = Vector2.ZERO
+		else:
+			_move_dir = _choose_patrol_direction(walkable_cell, true)
+
+
+func _has_blocking_slide_collision(dir: Vector2i) -> bool:
+	var dir_vec := Vector2(dir)
+	for i in range(get_slide_collision_count()):
+		var col: KinematicCollision2D = get_slide_collision(i)
+		if col != null and col.get_normal().dot(dir_vec) < -0.35:
+			return true
+	return false
 
 
 func _find_juggernaut_charge_dir() -> Vector2i:
 	if _arena == null:
 		return Vector2i.ZERO
 
-	var current_cell: Vector2i = _arena.world_to_grid(global_position)
+	var current_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
 
 	# Prefer charging toward player if aligned on an open row/column
 	if _player_target != null and is_instance_valid(_player_target):
-		var p_cell: Vector2i = _arena.world_to_grid(_player_target.global_position)
+		var p_cell: Vector2i = _arena.get_nearest_walkable_cell(_player_target.global_position)
 		if p_cell.x == current_cell.x and p_cell.y != current_cell.y:
 			var dir_y := Vector2i(0, signi(p_cell.y - current_cell.y))
 			if _lane_run_length(current_cell, dir_y) >= 2:
@@ -361,6 +468,7 @@ func _choose_patrol_direction(cell: Vector2i, force_turn: bool) -> Vector2i:
 		for d in candidates:
 			var w: Vector2 = _arena.grid_to_world(cell + d)
 			var dist: float = w.distance_squared_to(_player_target.global_position)
+		# Find closest candidate to player
 			if dist < best_dist:
 				best_dist = dist
 				best_dir = d
