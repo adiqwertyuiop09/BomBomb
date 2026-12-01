@@ -35,8 +35,12 @@ const CARDINAL_DIRS: Array[Vector2i] = [
 	Vector2i.RIGHT,
 ]
 
-const TEX_JUGGERNAUT: Texture2D = preload("res://assets/sprites/boss_juggernaut.png")
-const TEX_ABOMINATION_KING: Texture2D = preload("res://assets/sprites/boss_abomination_king.png")
+const JUGGERNAUT_FRAMES: SpriteFrames = preload("res://resources/bosses/juggernaut_frames.tres")
+const KING_FRAMES: SpriteFrames = preload("res://resources/bosses/abomination_king_frames.tres")
+## Lifts the 76px boss art so its feet sit on the bottom of the collision circle.
+const BOSS_SPRITE_OFFSET := Vector2(0.0, -20.0)
+## The Juggernaut's charge is ~3.7x its patrol speed; legs pump faster to match.
+const CHARGE_ANIM_SPEED_SCALE: float = 1.8
 
 @export var boss_kind: BossKind = BossKind.JUGGERNAUT
 
@@ -72,7 +76,7 @@ var _player_target: Node2D = null
 var _planted_bombs: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 
-@onready var visual_sprite: Sprite2D = $Sprite2D
+@onready var visual_sprite: AnimatedSprite2D = $Sprite2D
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var contact_hitbox: Area2D = $ContactHitbox
 
@@ -167,6 +171,7 @@ func _process(delta: float) -> void:
 		_flash_timer = maxf(0.0, _flash_timer - delta)
 
 	_update_visual_feedback()
+	_update_boss_animation()
 
 
 func _physics_process(delta: float) -> void:
@@ -228,8 +233,6 @@ func _tick_juggernaut(delta: float) -> void:
 			if _charge_dir.x != 0:
 				var perp_vy: float = clampf((cell_center.y - global_position.y) / safe_delta, -CHARGE_ALIGN_SPEED, CHARGE_ALIGN_SPEED)
 				velocity = Vector2(float(_charge_dir.x) * CHARGE_SPEED, perp_vy)
-				if visual_sprite != null:
-					visual_sprite.flip_h = _charge_dir.x < 0
 			elif _charge_dir.y != 0:
 				var perp_vx: float = clampf((cell_center.x - global_position.x) / safe_delta, -CHARGE_ALIGN_SPEED, CHARGE_ALIGN_SPEED)
 				velocity = Vector2(perp_vx, float(_charge_dir.y) * CHARGE_SPEED)
@@ -329,8 +332,6 @@ func _move_along_corridors(active_speed: float, delta: float) -> void:
 	if _move_dir.x != 0:
 		var perp_vy: float = clampf((cell_center.y - global_position.y) / safe_delta, -align_speed, align_speed)
 		velocity = Vector2(float(_move_dir.x) * active_speed, perp_vy)
-		if visual_sprite != null:
-			visual_sprite.flip_h = _move_dir.x < 0
 	elif _move_dir.y != 0:
 		var perp_vx: float = clampf((cell_center.x - global_position.x) / safe_delta, -align_speed, align_speed)
 		velocity = Vector2(perp_vx, float(_move_dir.y) * active_speed)
@@ -493,8 +494,6 @@ func _configure_boss_stats() -> void:
 		_is_enraged = false
 		_summon_timer = 4.5
 		_shockwave_cooldown = 3.5
-		if visual_sprite != null:
-			visual_sprite.texture = TEX_ABOMINATION_KING
 	else:
 		max_hp = 8
 		current_hp = 8
@@ -502,8 +501,40 @@ func _configure_boss_stats() -> void:
 		coin_reward = 150
 		_jug_state = JuggernautState.PATROL
 		_charge_cooldown = 2.2
-		if visual_sprite != null:
-			visual_sprite.texture = TEX_JUGGERNAUT
+
+	if visual_sprite != null:
+		visual_sprite.sprite_frames = KING_FRAMES if boss_kind == BossKind.ABOMINATION_KING else JUGGERNAUT_FRAMES
+		visual_sprite.offset = BOSS_SPRITE_OFFSET
+		visual_sprite.flip_h = false
+		visual_sprite.play(&"idle")
+
+
+## Idle when standing still (casting, telegraphing, stunned, boxed in),
+## otherwise the run animation for the direction the boss is travelling.
+func _update_boss_animation() -> void:
+	if visual_sprite == null or visual_sprite.sprite_frames == null:
+		return
+	var is_charging: bool = boss_kind == BossKind.JUGGERNAUT and _jug_state == JuggernautState.CHARGE
+	var dir: Vector2i = _charge_dir if is_charging else _move_dir
+	var anim_name: StringName = &"idle"
+	if velocity.length_squared() > 1.0 and dir != Vector2i.ZERO:
+		if dir.x > 0:
+			anim_name = &"run_right"
+		elif dir.x < 0:
+			anim_name = &"run_left"
+		elif dir.y > 0:
+			anim_name = &"run_down"
+		else:
+			anim_name = &"run_up"
+	if visual_sprite.animation != anim_name or not visual_sprite.is_playing():
+		visual_sprite.play(anim_name)
+	# Frost holds the current pose instead of idling in place.
+	if _freeze_timer > 0.0:
+		visual_sprite.speed_scale = 0.0
+	elif is_charging:
+		visual_sprite.speed_scale = CHARGE_ANIM_SPEED_SCALE
+	else:
+		visual_sprite.speed_scale = 1.0
 
 
 func _update_visual_feedback() -> void:

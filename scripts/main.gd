@@ -397,7 +397,12 @@ func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 		player.is_input_locked = true
 		player.velocity = Vector2.ZERO
 
-	# Immediately remove all remaining summoned minions, zombies, bombs, & hazards
+	# Immediately hide all remaining summoned minions, zombies, bombs, & hazards.
+	# Victory is often triggered from inside a physics callback (boss killed by an
+	# explosion Area2D, player entering the exit portal), so the bodies must NOT be
+	# removed from the tree synchronously here. queue_free() defers the actual
+	# removal to the end of the frame, which is always safe; the tree is paused
+	# below, so nothing moves or collides in the meantime.
 	if entities_root != null:
 		var children_snapshot: Array[Node] = entities_root.get_children()
 		for child in children_snapshot:
@@ -405,7 +410,8 @@ func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 				continue
 			if child is Bomb:
 				(child as Bomb)._has_exploded = true
-			entities_root.remove_child(child)
+			if child is CanvasItem:
+				(child as CanvasItem).hide()
 			child.queue_free()
 
 	SfxManager.play("victory")

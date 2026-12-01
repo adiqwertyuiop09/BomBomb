@@ -2,7 +2,9 @@
 
 [ext_resource type="Script" uid="uid://d2s44t2md11ie" path="res://scripts/resources/zombie_data.gd" id="1_1clxk"]
 [ext_resource type="Texture2D" uid="uid://bmm3yyqx8qgwe" path="res://assets/sprites/zombie_shambler.png" id="2_p3rrs"]
+[ext_resource type="SpriteFrames" path="res://resources/zombies/shambler_frames.tres" id="3_frames"]
 
 [resource]
 script = ExtResource("1_1clxk")
 texture = ExtResource("2_p3rrs")
+sprite_frames = ExtResource("3_frames")

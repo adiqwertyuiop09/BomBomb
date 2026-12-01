@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://d2s44t2md11ie" path="res://scripts/resources/zombie_data.gd" id="1_2xlv6"]
 [ext_resource type="Texture2D" uid="uid://0xxkiv1c1rx8" path="res://assets/sprites/zombie_volatile.png" id="2_bpvvu"]
+[ext_resource type="SpriteFrames" path="res://resources/zombies/volatile_frames.tres" id="3_frames"]
 
 [resource]
 script = ExtResource("1_2xlv6")
@@ -12,3 +13,4 @@ coin_reward = 35
 chases_player = true
 explodes_on_death = true
 texture = ExtResource("2_bpvvu")
+sprite_frames = ExtResource("3_frames")

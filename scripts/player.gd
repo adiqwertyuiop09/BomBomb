@@ -24,7 +24,7 @@ var active_bomb_slot: int = 0
 var is_input_locked: bool = false
 var _invulnerable_timer: float = 0.0
 
-@onready var visual_sprite: Sprite2D = $Sprite2D
+@onready var visual_sprite: AnimatedSprite2D = $Sprite2D
 
 
 func _ready() -> void:
@@ -51,6 +51,7 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if is_input_locked or GameState.hp <= 0:
 		velocity = Vector2.ZERO
+		_update_animation(Vector2.ZERO)
 		return
 
 	_poll_action_inputs()
@@ -59,6 +60,8 @@ func _physics_process(delta: float) -> void:
 		Input.get_axis("move_left", "move_right"),
 		Input.get_axis("move_up", "move_down")
 	)
+
+	_update_animation(raw_input)
 
 	if raw_input.length_squared() < 0.001:
 		velocity = Vector2.ZERO
@@ -69,12 +72,25 @@ func _physics_process(delta: float) -> void:
 	move_speed = current_speed
 
 	var move_dir: Vector2 = raw_input.normalized()
-	if visual_sprite != null and not is_zero_approx(raw_input.x):
-		visual_sprite.flip_h = raw_input.x < 0.0
 
 	move_dir = _apply_corner_slide(move_dir, current_speed, delta)
 	velocity = move_dir * current_speed
 	move_and_slide()
+
+
+## Idle when there is no input; otherwise run toward the dominant input axis
+## (horizontal wins ties, so diagonals show the side-run animation).
+func _update_animation(input_dir: Vector2) -> void:
+	if visual_sprite == null:
+		return
+	var anim_name: StringName = &"idle"
+	if input_dir.length_squared() >= 0.001:
+		if absf(input_dir.x) >= absf(input_dir.y):
+			anim_name = &"run_right" if input_dir.x > 0.0 else &"run_left"
+		else:
+			anim_name = &"run_down" if input_dir.y > 0.0 else &"run_up"
+	if visual_sprite.animation != anim_name or not visual_sprite.is_playing():
+		visual_sprite.play(anim_name)
 
 
 func prepare_for_stage(world_pos: Vector2) -> void:

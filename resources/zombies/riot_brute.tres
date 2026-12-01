@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://d2s44t2md11ie" path="res://scripts/resources/zombie_data.gd" id="1_diajn"]
 [ext_resource type="Texture2D" uid="uid://fxf0t5qqbmdl" path="res://assets/sprites/zombie_brute.png" id="2_5phg7"]
+[ext_resource type="SpriteFrames" path="res://resources/zombies/riot_brute_frames.tres" id="3_frames"]
 
 [resource]
 script = ExtResource("1_diajn")
@@ -11,3 +12,4 @@ move_speed = 55.0
 xp_reward = 70
 coin_reward = 45
 texture = ExtResource("2_5phg7")
+sprite_frames = ExtResource("3_frames")

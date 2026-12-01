@@ -43,7 +43,7 @@ var _player_target: Node2D = null
 var _planted_bombs: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 
-@onready var visual_sprite: Sprite2D = $Sprite2D
+@onready var visual_sprite: AnimatedSprite2D = $Sprite2D
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var contact_hitbox: Area2D = $ContactHitbox
 
@@ -70,6 +70,8 @@ func _ready() -> void:
 	_stuck_anchor_pos = global_position
 	if _max_hp <= 1 and zombie_data != null and zombie_data.max_hp > 1:
 		_apply_zombie_data(0)
+	else:
+		_apply_visuals()
 	_ensure_mini_hp_bar()
 	if contact_hitbox != null:
 		contact_hitbox.body_entered.connect(_on_contact_body_entered)
@@ -111,6 +113,8 @@ func _process(delta: float) -> void:
 			visual_sprite.modulate = FROST_TINT
 		else:
 			visual_sprite.modulate = Color.WHITE
+
+	_update_animation()
 
 
 func _physics_process(delta: float) -> void:
@@ -170,7 +174,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity = Vector2(_move_dir) * active_speed
 
-	if visual_sprite != null and _move_dir.x != 0:
+	# Static-sprite zombies mirror for left; animated ones have their own left art.
+	if visual_sprite != null and not _has_directional_anims() and _move_dir.x != 0:
 		visual_sprite.flip_h = _move_dir.x < 0
 
 	move_and_slide()
@@ -329,6 +334,7 @@ func _refresh_mini_hp_bar() -> void:
 	_ensure_mini_hp_bar()
 	if _hp_bar_bg == null or _hp_bar_fill == null:
 		return
+	_hp_bar_bg.position.y = _get_hp_bar_y()
 
 	if current_hp > 0 and current_hp < _max_hp:
 		_hp_bar_bg.visible = true
@@ -344,9 +350,69 @@ func _apply_zombie_data(bonus_hp: int = 0) -> void:
 		return
 	_max_hp = maxi(1, zombie_data.max_hp + bonus_hp)
 	current_hp = _max_hp
-	if visual_sprite != null and zombie_data.texture != null:
-		visual_sprite.texture = zombie_data.texture
+	_apply_visuals()
 	_refresh_mini_hp_bar()
+
+
+## Safe to call before or after _ready; _ready calls it again once
+## visual_sprite exists so setup() order never matters.
+func _apply_visuals() -> void:
+	if zombie_data == null:
+		return
+	if visual_sprite != null:
+		if zombie_data.sprite_frames != null:
+			visual_sprite.sprite_frames = zombie_data.sprite_frames
+			# Taller-than-tile art: stand the feet on the bottom of the collision circle.
+			var frame_tex: Texture2D = zombie_data.sprite_frames.get_frame_texture(&"idle", 0)
+			var frame_h: float = float(frame_tex.get_height()) if frame_tex != null else 0.0
+			visual_sprite.offset = Vector2(0.0, minf(0.0, BODY_RADIUS - frame_h * 0.5))
+			visual_sprite.flip_h = false
+		elif zombie_data.texture != null:
+			var frames := SpriteFrames.new()
+			frames.rename_animation(&"default", &"idle")
+			frames.add_frame(&"idle", zombie_data.texture)
+			visual_sprite.sprite_frames = frames
+			visual_sprite.offset = Vector2.ZERO
+		visual_sprite.play(&"idle")
+
+
+## Keeps the mini HP bar just above the sprite's head, never lower than the
+## original -22 used by the small static zombies.
+func _get_hp_bar_y() -> float:
+	if visual_sprite == null or visual_sprite.sprite_frames == null:
+		return -22.0
+	var tex: Texture2D = visual_sprite.sprite_frames.get_frame_texture(&"idle", 0)
+	if tex == null:
+		return -22.0
+	var sprite_top: float = visual_sprite.offset.y - float(tex.get_height()) * 0.5
+	return minf(-22.0, sprite_top - 2.0)
+
+
+func _has_directional_anims() -> bool:
+	return zombie_data != null and zombie_data.sprite_frames != null
+
+
+## Idle when standing still (boxed in / frozen), otherwise the run animation
+## for the corridor direction. Only for zombies with directional sprite_frames.
+func _update_animation() -> void:
+	if visual_sprite == null or not _has_directional_anims():
+		return
+	if visual_sprite.sprite_frames != zombie_data.sprite_frames:
+		return
+	var anim_name: StringName = &"idle"
+	if velocity.length_squared() > 1.0 and _move_dir != Vector2i.ZERO:
+		if _move_dir.x > 0:
+			anim_name = &"run_right"
+		elif _move_dir.x < 0:
+			anim_name = &"run_left"
+		elif _move_dir.y > 0:
+			anim_name = &"run_down"
+		else:
+			anim_name = &"run_up"
+	if visual_sprite.animation != anim_name or not visual_sprite.is_playing():
+		visual_sprite.play(anim_name)
+	# Frost holds the current pose instead of idling in place.
+	visual_sprite.speed_scale = 0.0 if _freeze_timer > 0.0 else 1.0
 
 
 func _choose_direction(cell: Vector2i, force_turn: bool) -> Vector2i:
