@@ -511,6 +511,7 @@ func _update_camera(delta: float) -> void:
 	t = Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO) * t
 
 	_shake = maxf(0.0, _shake - delta * 0.9)
-	if _shake > 0.0:
+	# Respect the player's Screen shake setting (Settings > Display).
+	if _shake > 0.0 and SettingsManager.screen_shake_enabled:
 		t.origin += Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0), 0.0) * _shake * 0.35
 	_camera.transform = t

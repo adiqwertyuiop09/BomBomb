@@ -405,6 +405,7 @@ Button/styles/hover = SubResource("StyleBoxFlat_r7v7f")
 Button/styles/hover_pressed = SubResource("StyleBoxFlat_tmx0o")
 Button/styles/normal = SubResource("StyleBoxEmpty_0gpjt")
 Button/styles/pressed = SubResource("StyleBoxFlat_tmx0o")
+CheckButton/constants/icon_max_width = 0
 CheckButton/font_sizes/font_size = 15
 CheckButton/icons/checked = SubResource("ImageTexture_55gda")
 CheckButton/icons/checked_disabled = SubResource("ImageTexture_x6dh8")

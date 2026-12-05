@@ -40,6 +40,9 @@ func _ready() -> void:
 		slider.focus_exited.connect(_set_row_focus.bind(slider, false))
 	MenuFocus.follow_mouse(_focus_order())
 	MenuFocus.chain(_focus_order())
+	# Fullscreen can also change outside this menu (OS shortcuts, window
+	# snapping); keep the toggle honest whenever the window size changes.
+	get_tree().root.size_changed.connect(_on_window_size_changed)
 
 	sync_from_settings()
 
@@ -83,6 +86,7 @@ func close_panel() -> void:
 
 
 func sync_from_settings() -> void:
+	_sync_fullscreen_with_window()
 	_syncing_ui = true
 	master_slider.value = SettingsManager.master_volume
 	master_value.text = _percent(SettingsManager.master_volume)
@@ -92,6 +96,29 @@ func sync_from_settings() -> void:
 	sfx_value.text = _percent(SettingsManager.sfx_volume)
 	fullscreen_toggle.button_pressed = SettingsManager.fullscreen
 	shake_toggle.button_pressed = SettingsManager.screen_shake_enabled
+	_syncing_ui = false
+
+
+## If the window is (or isn't) fullscreen for a reason other than this menu,
+## treat the real window as the truth: update the saved setting to match.
+func _sync_fullscreen_with_window() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var mode: DisplayServer.WindowMode = DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_MINIMIZED:
+		return
+	var actual_fs: bool = (mode == DisplayServer.WINDOW_MODE_FULLSCREEN
+		or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+	if actual_fs != SettingsManager.fullscreen:
+		SettingsManager.set_fullscreen(actual_fs)
+
+
+func _on_window_size_changed() -> void:
+	if not visible:
+		return
+	_sync_fullscreen_with_window()
+	_syncing_ui = true
+	fullscreen_toggle.button_pressed = SettingsManager.fullscreen
 	_syncing_ui = false
 
 

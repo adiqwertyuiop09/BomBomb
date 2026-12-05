@@ -37,8 +37,6 @@ const CARDINAL_DIRS: Array[Vector2i] = [
 
 const JUGGERNAUT_FRAMES: SpriteFrames = preload("res://resources/bosses/juggernaut_frames.tres")
 const KING_FRAMES: SpriteFrames = preload("res://resources/bosses/abomination_king_frames.tres")
-## Lifts the 76px boss art so its feet sit on the bottom of the collision circle.
-const BOSS_SPRITE_OFFSET := Vector2(0.0, -20.0)
 ## The Juggernaut's charge is ~3.7x its patrol speed; legs pump faster to match.
 const CHARGE_ANIM_SPEED_SCALE: float = 1.8
 
@@ -504,7 +502,11 @@ func _configure_boss_stats() -> void:
 
 	if visual_sprite != null:
 		visual_sprite.sprite_frames = KING_FRAMES if boss_kind == BossKind.ABOMINATION_KING else JUGGERNAUT_FRAMES
-		visual_sprite.offset = BOSS_SPRITE_OFFSET
+		# Bosses use different frame sizes (King > Juggernaut); lift each so
+		# its feet sit on the bottom of the collision circle.
+		var frame_tex: Texture2D = visual_sprite.sprite_frames.get_frame_texture(&"idle", 0)
+		var frame_h: float = float(frame_tex.get_height()) if frame_tex != null else 0.0
+		visual_sprite.offset = Vector2(0.0, minf(0.0, BODY_RADIUS - frame_h * 0.5))
 		visual_sprite.flip_h = false
 		visual_sprite.play(&"idle")
 
