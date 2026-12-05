@@ -17,10 +17,10 @@ config/icon="res://icon.svg"
 
 [autoload]
 
-_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 GameState="*res://autoload/game_state.gd"
 SettingsManager="*res://autoload/settings_manager.gd"
 SfxManager="*res://autoload/sfx_manager.gd"
+_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
 

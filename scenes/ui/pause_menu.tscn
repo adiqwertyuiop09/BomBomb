@@ -3,6 +3,16 @@
 [ext_resource type="Script" uid="uid://cf0ml2wd7rct8" path="res://scripts/pause_menu.gd" id="1_f6eus"]
 [ext_resource type="PackedScene" uid="uid://c3i47eorh5w6k" path="res://scenes/ui/tutorial_panel.tscn" id="2_8uki6"]
 [ext_resource type="PackedScene" uid="uid://d1xlsujwq8an0" path="res://scenes/ui/settings_panel.tscn" id="3_0bnpd"]
+[ext_resource type="Theme" path="res://resources/ui/bombomb_theme.tres" id="4_theme"]
+
+[sub_resource type="Gradient" id="Gradient_shade"]
+offsets = PackedFloat32Array(0, 0.32, 0.6)
+colors = PackedColorArray(0.09411765, 0.11372549, 0.13725491, 0.9, 0.09411765, 0.11372549, 0.13725491, 0.7, 0.09411765, 0.11372549, 0.13725491, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_shade"]
+gradient = SubResource("Gradient_shade")
+width = 256
+height = 4
 
 [node name="PauseMenu" type="CanvasLayer" unique_id=2119010092]
 process_mode = 3
@@ -10,76 +20,151 @@ layer = 25
 visible = false
 script = ExtResource("1_f6eus")
 
-[node name="Backdrop" type="ColorRect" parent="." unique_id=1999644115]
+[node name="Root" type="Control" parent="." unique_id=1999644115]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.019607844, 0.03529412, 0.0627451, 0.8)
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("4_theme")
 
-[node name="CenterBox" type="CenterContainer" parent="Backdrop" unique_id=1099292232]
-layout_mode = 0
+[node name="Scrim" type="Panel" parent="Root" unique_id=1099292232]
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"Scrim"
 
-[node name="PauseCard" type="PanelContainer" parent="Backdrop/CenterBox" unique_id=497195882]
-custom_minimum_size = Vector2(390, 390)
-layout_mode = 2
+[node name="LeftShade" type="TextureRect" parent="Root" unique_id=497195882]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_shade")
+expand_mode = 1
 
-[node name="Margin" type="MarginContainer" parent="Backdrop/CenterBox/PauseCard" unique_id=1487385860]
-layout_mode = 2
-theme_override_constants/margin_left = 26
-theme_override_constants/margin_top = 22
-theme_override_constants/margin_right = 26
-theme_override_constants/margin_bottom = 22
+[node name="Layout" type="MarginContainer" parent="Root" unique_id=1487385860]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 72
+theme_override_constants/margin_top = 52
+theme_override_constants/margin_right = 56
+theme_override_constants/margin_bottom = 40
 
-[node name="MainVBox" type="VBoxContainer" parent="Backdrop/CenterBox/PauseCard/Margin" unique_id=1936377188]
+[node name="Column" type="VBoxContainer" parent="Root/Layout" unique_id=1936377188]
 layout_mode = 2
-theme_override_constants/separation = 12
+size_flags_horizontal = 0
+mouse_filter = 2
+theme_override_constants/separation = 0
 
-[node name="TitleLabel" type="Label" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox" unique_id=897910747]
+[node name="TitleLabel" type="Label" parent="Root/Layout/Column" unique_id=897910747]
 layout_mode = 2
+theme_type_variation = &"TitleLabel"
 text = "PAUSED"
-horizontal_alignment = 1
 
-[node name="StageSubtitle" type="Label" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox" unique_id=1705860355]
+[node name="StageLabel" type="Label" parent="Root/Layout/Column" unique_id=1705860355]
 layout_mode = 2
-text = "STAGE 1  •  GAME PAUSED"
-horizontal_alignment = 1
+theme_type_variation = &"HintLabel"
+text = "STAGE 1"
 
-[node name="ButtonsBox" type="VBoxContainer" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox" unique_id=729639315]
+[node name="TitleGap" type="Control" parent="Root/Layout/Column" unique_id=1705860356]
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
-theme_override_constants/separation = 10
-alignment = 1
+mouse_filter = 2
 
-[node name="ResumeButton" type="Button" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox/ButtonsBox" unique_id=1495836184]
-custom_minimum_size = Vector2(270, 40)
+[node name="ButtonsBox" type="VBoxContainer" parent="Root/Layout/Column" unique_id=729639315]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 0
+theme_override_constants/separation = 6
+
+[node name="ResumeButton" type="Button" parent="Root/Layout/Column/ButtonsBox" unique_id=1495836184]
+custom_minimum_size = Vector2(320, 52)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "RESUME"
+alignment = 0
+
+[node name="TutorialButton" type="Button" parent="Root/Layout/Column/ButtonsBox" unique_id=1290170660]
+custom_minimum_size = Vector2(320, 44)
+layout_mode = 2
+text = "TUTORIAL"
+alignment = 0
+
+[node name="SettingsButton" type="Button" parent="Root/Layout/Column/ButtonsBox" unique_id=1270852936]
+custom_minimum_size = Vector2(320, 44)
+layout_mode = 2
+text = "SETTINGS"
+alignment = 0
+
+[node name="GroupGap" type="Control" parent="Root/Layout/Column/ButtonsBox" unique_id=1270852937]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="RestartStageButton" type="Button" parent="Root/Layout/Column/ButtonsBox" unique_id=765268312]
+custom_minimum_size = Vector2(320, 44)
+layout_mode = 2
+text = "RESTART STAGE"
+alignment = 0
+
+[node name="MainMenuButton" type="Button" parent="Root/Layout/Column/ButtonsBox" unique_id=889955884]
+custom_minimum_size = Vector2(320, 44)
+layout_mode = 2
+text = "MAIN MENU"
+alignment = 0
+
+[node name="HintsRow" type="HBoxContainer" parent="Root/Layout" unique_id=889955885]
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 8
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ResumeKey" type="PanelContainer" parent="Root/Layout/HintsRow" unique_id=889955886]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"Keycap"
+
+[node name="Label" type="Label" parent="Root/Layout/HintsRow/ResumeKey" unique_id=889955887]
+layout_mode = 2
+text = "ESC"
+
+[node name="ResumeLabel" type="Label" parent="Root/Layout/HintsRow" unique_id=889955888]
+layout_mode = 2
+theme_type_variation = &"OverlayHintLabel"
 text = "Resume"
 
-[node name="TutorialButton" type="Button" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox/ButtonsBox" unique_id=1290170660]
-custom_minimum_size = Vector2(270, 38)
+[node name="HintGap" type="Control" parent="Root/Layout/HintsRow" unique_id=889955889]
+custom_minimum_size = Vector2(16, 0)
 layout_mode = 2
-size_flags_horizontal = 4
-text = "Tutorial"
+mouse_filter = 2
 
-[node name="SettingsButton" type="Button" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox/ButtonsBox" unique_id=1270852936]
-custom_minimum_size = Vector2(270, 38)
+[node name="SelectKey" type="PanelContainer" parent="Root/Layout/HintsRow" unique_id=889955890]
 layout_mode = 2
-size_flags_horizontal = 4
-text = "Settings"
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"Keycap"
 
-[node name="RestartStageButton" type="Button" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox/ButtonsBox" unique_id=765268312]
-custom_minimum_size = Vector2(270, 38)
+[node name="Label" type="Label" parent="Root/Layout/HintsRow/SelectKey" unique_id=889955891]
 layout_mode = 2
-size_flags_horizontal = 4
-text = "Restart Stage"
+text = "ENTER"
 
-[node name="MainMenuButton" type="Button" parent="Backdrop/CenterBox/PauseCard/Margin/MainVBox/ButtonsBox" unique_id=889955884]
-custom_minimum_size = Vector2(270, 38)
+[node name="SelectLabel" type="Label" parent="Root/Layout/HintsRow" unique_id=889955892]
 layout_mode = 2
-size_flags_horizontal = 4
-text = "Main Menu"
+theme_type_variation = &"OverlayHintLabel"
+text = "Select"
 
 [node name="TutorialPanel" parent="." unique_id=270608721 instance=ExtResource("2_8uki6")]
 

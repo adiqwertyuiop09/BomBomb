@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://d1xlsujwq8an0"]
 
 [ext_resource type="Script" uid="uid://xxqql6ocq1l0" path="res://scripts/settings_panel.gd" id="1_dbor5"]
+[ext_resource type="Theme" path="res://resources/ui/bombomb_theme.tres" id="2_theme"]
 
 [node name="SettingsPanel" type="CanvasLayer" unique_id=596226128]
 process_mode = 3
@@ -8,51 +9,72 @@ layer = 31
 visible = false
 script = ExtResource("1_dbor5")
 
-[node name="Backdrop" type="ColorRect" parent="." unique_id=377232096]
+[node name="Root" type="Control" parent="." unique_id=377232096]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.023529412, 0.039215688, 0.0627451, 0.8509804)
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
 
-[node name="CenterBox" type="CenterContainer" parent="Backdrop" unique_id=1483618605]
-layout_mode = 0
+[node name="Scrim" type="Panel" parent="Root" unique_id=377232097]
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"Scrim"
 
-[node name="SettingsCard" type="PanelContainer" parent="Backdrop/CenterBox" unique_id=997197641]
-custom_minimum_size = Vector2(560, 460)
+[node name="Center" type="CenterContainer" parent="Root" unique_id=1483618605]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Window" type="PanelContainer" parent="Root/Center" unique_id=997197641]
+custom_minimum_size = Vector2(620, 0)
 layout_mode = 2
 
-[node name="Margin" type="MarginContainer" parent="Backdrop/CenterBox/SettingsCard" unique_id=589688340]
+[node name="Body" type="VBoxContainer" parent="Root/Center/Window" unique_id=1986383616]
 layout_mode = 2
-theme_override_constants/margin_left = 26
-theme_override_constants/margin_top = 22
-theme_override_constants/margin_right = 26
-theme_override_constants/margin_bottom = 22
+theme_override_constants/separation = 10
 
-[node name="MainVBox" type="VBoxContainer" parent="Backdrop/CenterBox/SettingsCard/Margin" unique_id=1986383616]
+[node name="TitleLabel" type="Label" parent="Root/Center/Window/Body" unique_id=2121216406]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "SETTINGS"
+
+[node name="TitleRule" type="HSeparator" parent="Root/Center/Window/Body" unique_id=2121216407]
+layout_mode = 2
+
+[node name="AudioLabel" type="Label" parent="Root/Center/Window/Body" unique_id=2121216408]
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+text = "AUDIO"
+
+[node name="MasterRow" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=864408199]
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="TitleLabel" type="Label" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox" unique_id=2121216406]
+[node name="Bar" type="Panel" parent="Root/Center/Window/Body/MasterRow" unique_id=864408200]
+self_modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(4, 0)
 layout_mode = 2
-text = "SETTINGS"
-horizontal_alignment = 1
+mouse_filter = 2
+theme_type_variation = &"FocusBar"
 
-[node name="SlidersBox" type="VBoxContainer" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox" unique_id=1391090909]
+[node name="MasterTitle" type="Label" parent="Root/Center/Window/Body/MasterRow" unique_id=1593141880]
+custom_minimum_size = Vector2(160, 0)
 layout_mode = 2
-theme_override_constants/separation = 12
+text = "Master volume"
 
-[node name="MasterRow" type="HBoxContainer" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox" unique_id=864408199]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="MasterTitle" type="Label" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox/MasterRow" unique_id=1593141880]
-custom_minimum_size = Vector2(140, 0)
-layout_mode = 2
-text = "Master Volume"
-
-[node name="MasterSlider" type="HSlider" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox/MasterRow" unique_id=538375133]
+[node name="MasterSlider" type="HSlider" parent="Root/Center/Window/Body/MasterRow" unique_id=538375133]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -60,22 +82,30 @@ max_value = 1.0
 step = 0.01
 value = 0.85
 
-[node name="MasterValue" type="Label" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox/MasterRow" unique_id=503239387]
-custom_minimum_size = Vector2(54, 0)
+[node name="MasterValue" type="Label" parent="Root/Center/Window/Body/MasterRow" unique_id=503239387]
+custom_minimum_size = Vector2(56, 0)
 layout_mode = 2
 text = "85%"
 horizontal_alignment = 2
 
-[node name="BgmRow" type="HBoxContainer" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox" unique_id=1778207436]
+[node name="BgmRow" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=1778207436]
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 
-[node name="BgmTitle" type="Label" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox/BgmRow" unique_id=1566011350]
-custom_minimum_size = Vector2(140, 0)
+[node name="Bar" type="Panel" parent="Root/Center/Window/Body/BgmRow" unique_id=1778207437]
+self_modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(4, 0)
 layout_mode = 2
-text = "BGM Volume"
+mouse_filter = 2
+theme_type_variation = &"FocusBar"
 
-[node name="BgmSlider" type="HSlider" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox/BgmRow" unique_id=1189083191]
+[node name="BgmTitle" type="Label" parent="Root/Center/Window/Body/BgmRow" unique_id=1566011350]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+text = "Music"
+
+[node name="BgmSlider" type="HSlider" parent="Root/Center/Window/Body/BgmRow" unique_id=1189083191]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -83,22 +113,30 @@ max_value = 1.0
 step = 0.01
 value = 0.65
 
-[node name="BgmValue" type="Label" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox/BgmRow" unique_id=2002183001]
-custom_minimum_size = Vector2(54, 0)
+[node name="BgmValue" type="Label" parent="Root/Center/Window/Body/BgmRow" unique_id=2002183001]
+custom_minimum_size = Vector2(56, 0)
 layout_mode = 2
 text = "65%"
 horizontal_alignment = 2
 
-[node name="SfxRow" type="HBoxContainer" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox" unique_id=1452717789]
+[node name="SfxRow" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=1452717789]
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 
-[node name="SfxTitle" type="Label" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox/SfxRow" unique_id=1413905975]
-custom_minimum_size = Vector2(140, 0)
+[node name="Bar" type="Panel" parent="Root/Center/Window/Body/SfxRow" unique_id=1452717790]
+self_modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(4, 0)
 layout_mode = 2
-text = "SFX Volume"
+mouse_filter = 2
+theme_type_variation = &"FocusBar"
 
-[node name="SfxSlider" type="HSlider" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox/SfxRow" unique_id=230450316]
+[node name="SfxTitle" type="Label" parent="Root/Center/Window/Body/SfxRow" unique_id=1413905975]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+text = "Sound effects"
+
+[node name="SfxSlider" type="HSlider" parent="Root/Center/Window/Body/SfxRow" unique_id=230450316]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -106,40 +144,79 @@ max_value = 1.0
 step = 0.01
 value = 0.85
 
-[node name="SfxValue" type="Label" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/SlidersBox/SfxRow" unique_id=1282019295]
-custom_minimum_size = Vector2(54, 0)
+[node name="SfxValue" type="Label" parent="Root/Center/Window/Body/SfxRow" unique_id=1282019295]
+custom_minimum_size = Vector2(56, 0)
 layout_mode = 2
 text = "85%"
 horizontal_alignment = 2
 
-[node name="TogglesBox" type="VBoxContainer" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox" unique_id=915725725]
+[node name="AudioRule" type="HSeparator" parent="Root/Center/Window/Body" unique_id=1282019296]
+layout_mode = 2
+
+[node name="DisplayLabel" type="Label" parent="Root/Center/Window/Body" unique_id=1282019297]
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+text = "DISPLAY"
+
+[node name="FullscreenToggle" type="CheckButton" parent="Root/Center/Window/Body" unique_id=1701524985]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "Fullscreen"
+
+[node name="ShakeToggle" type="CheckButton" parent="Root/Center/Window/Body" unique_id=1761535105]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+button_pressed = true
+text = "Screen shake"
+
+[node name="FooterRule" type="HSeparator" parent="Root/Center/Window/Body" unique_id=1264342969]
+layout_mode = 2
+
+[node name="Footer" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=1241397972]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="FullscreenToggle" type="CheckButton" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/TogglesBox" unique_id=1701524985]
+[node name="AdjustKey" type="PanelContainer" parent="Root/Center/Window/Body/Footer" unique_id=1241397973]
 layout_mode = 2
-text = "Fullscreen Display"
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"Keycap"
 
-[node name="ShakeToggle" type="CheckButton" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/TogglesBox" unique_id=1761535105]
+[node name="Label" type="Label" parent="Root/Center/Window/Body/Footer/AdjustKey" unique_id=1241397974]
 layout_mode = 2
-button_pressed = true
-text = "Screen Shake Effects"
+text = "A / D"
 
-[node name="ControlsPanel" type="PanelContainer" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox" unique_id=1264342969]
+[node name="AdjustLabel" type="Label" parent="Root/Center/Window/Body/Footer" unique_id=1241397975]
 layout_mode = 2
+theme_type_variation = &"HintLabel"
+text = "Adjust"
 
-[node name="ControlsLabel" type="Label" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/ControlsPanel" unique_id=1670647971]
+[node name="FooterGap" type="Control" parent="Root/Center/Window/Body/Footer" unique_id=1241397976]
+custom_minimum_size = Vector2(14, 0)
 layout_mode = 2
-text = "CONTROLS:  WASD / Arrows Move  •  Space Bomb  •  1-5 Slots
-E Detonate C4  •  R Tactical Nuke  •  Esc Pause / Back"
-horizontal_alignment = 1
-autowrap_mode = 3
+mouse_filter = 2
 
-[node name="FooterRow" type="HBoxContainer" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox" unique_id=1241397972]
+[node name="BackKey" type="PanelContainer" parent="Root/Center/Window/Body/Footer" unique_id=1241397977]
 layout_mode = 2
-alignment = 1
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"Keycap"
 
-[node name="CloseButton" type="Button" parent="Backdrop/CenterBox/SettingsCard/Margin/MainVBox/FooterRow" unique_id=1680478932]
-custom_minimum_size = Vector2(190, 40)
+[node name="Label" type="Label" parent="Root/Center/Window/Body/Footer/BackKey" unique_id=1241397978]
 layout_mode = 2
+text = "ESC"
+
+[node name="BackLabel" type="Label" parent="Root/Center/Window/Body/Footer" unique_id=1241397979]
+layout_mode = 2
+theme_type_variation = &"HintLabel"
 text = "Back"
+
+[node name="FooterFill" type="Control" parent="Root/Center/Window/Body/Footer" unique_id=1241397980]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="CloseButton" type="Button" parent="Root/Center/Window/Body/Footer" unique_id=1680478932]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "BACK"

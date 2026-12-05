@@ -6,19 +6,19 @@
 [ext_resource type="Script" path="res://scripts/title_diorama.gd" id="4_diorama"]
 [ext_resource type="Script" path="res://scripts/title_logo.gd" id="5_logo"]
 [ext_resource type="Shader" path="res://assets/shaders/crt_overlay.gdshader" id="6_crt"]
+[ext_resource type="Theme" path="res://resources/ui/bombomb_theme.tres" id="7_theme"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_crt"]
 shader = ExtResource("6_crt")
 
-[sub_resource type="Gradient" id="Gradient_shade"]
-offsets = PackedFloat32Array(0, 0.45, 1)
-colors = PackedColorArray(0.01, 0.015, 0.03, 0.85, 0.01, 0.015, 0.03, 0, 0.01, 0.015, 0.03, 0.9)
+[sub_resource type="Gradient" id="Gradient_scrim"]
+offsets = PackedFloat32Array(0, 0.32, 0.6)
+colors = PackedColorArray(0.09411765, 0.11372549, 0.13725491, 0.94, 0.09411765, 0.11372549, 0.13725491, 0.8, 0.09411765, 0.11372549, 0.13725491, 0)
 
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_shade"]
-gradient = SubResource("Gradient_shade")
-width = 8
-height = 256
-fill_to = Vector2(0, 1)
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_scrim"]
+gradient = SubResource("Gradient_scrim")
+width = 256
+height = 4
 
 [node name="MainMenu" type="Control" unique_id=2061808028]
 layout_mode = 3
@@ -27,6 +27,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("7_theme")
 script = ExtResource("1_1g8jr")
 
 [node name="Backdrop" type="ColorRect" parent="." unique_id=1755926798]
@@ -37,7 +38,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.019607844, 0.02745098, 0.047058824, 1)
+color = Color(0.09411765, 0.11372549, 0.13725491, 1)
 
 [node name="DioramaView" type="SubViewportContainer" parent="." unique_id=1500000001]
 texture_filter = 1
@@ -59,7 +60,7 @@ render_target_update_mode = 4
 [node name="TitleDiorama" type="Node3D" parent="DioramaView/SubViewport" unique_id=1500000003]
 script = ExtResource("4_diorama")
 
-[node name="TopBottomShade" type="TextureRect" parent="." unique_id=1500000004]
+[node name="LeftScrim" type="TextureRect" parent="." unique_id=1500000004]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -67,143 +68,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = SubResource("GradientTexture2D_shade")
+texture = SubResource("GradientTexture2D_scrim")
 expand_mode = 1
-
-[node name="TopBar" type="HBoxContainer" parent="." unique_id=1500000005]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_left = 32.0
-offset_top = 14.0
-offset_right = -32.0
-offset_bottom = 62.0
-grow_horizontal = 2
-mouse_filter = 2
-
-[node name="OneUpBox" type="VBoxContainer" parent="TopBar" unique_id=1500000006]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 0
-
-[node name="OneUpLabel" type="Label" parent="TopBar/OneUpBox" unique_id=1500000007]
-layout_mode = 2
-text = "1UP"
-
-[node name="OneUpValue" type="Label" parent="TopBar/OneUpBox" unique_id=1500000008]
-layout_mode = 2
-text = "READY"
-
-[node name="HiStageBox" type="VBoxContainer" parent="TopBar" unique_id=1500000009]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 0
-
-[node name="HiStageTitle" type="Label" parent="TopBar/HiStageBox" unique_id=1500000010]
-layout_mode = 2
-text = "HI-STAGE"
-horizontal_alignment = 1
-
-[node name="BestStageLabel" type="Label" parent="TopBar/HiStageBox" unique_id=125076207]
-layout_mode = 2
-text = "00 / 10"
-horizontal_alignment = 1
-
-[node name="CreditBox" type="VBoxContainer" parent="TopBar" unique_id=1500000011]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 0
-
-[node name="CreditLabel" type="Label" parent="TopBar/CreditBox" unique_id=1500000012]
-layout_mode = 2
-text = "CREDIT"
-horizontal_alignment = 2
-
-[node name="CreditValue" type="Label" parent="TopBar/CreditBox" unique_id=1500000013]
-layout_mode = 2
-text = "FREE PLAY"
-horizontal_alignment = 2
-
-[node name="TitleBox" type="VBoxContainer" parent="." unique_id=1500000014]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 58.0
-offset_bottom = 230.0
-grow_horizontal = 2
-mouse_filter = 2
-theme_override_constants/separation = 2
-
-[node name="TitleLogo" type="Control" parent="TitleBox" unique_id=485409306]
-custom_minimum_size = Vector2(0, 132)
-layout_mode = 2
-mouse_filter = 2
-script = ExtResource("5_logo")
-
-[node name="SubtitleLabel" type="Label" parent="TitleBox" unique_id=1402582826]
-layout_mode = 2
-text = "Z O M B I E   T A C T I C A L   D E M O L I T I O N"
-horizontal_alignment = 1
-
-[node name="MenuAnchor" type="CenterContainer" parent="." unique_id=527915399]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -214.0
-offset_bottom = -40.0
-grow_horizontal = 2
-grow_vertical = 0
-mouse_filter = 2
-
-[node name="MenuCard" type="PanelContainer" parent="MenuAnchor" unique_id=1880364644]
-custom_minimum_size = Vector2(320, 0)
-layout_mode = 2
-
-[node name="ButtonsBox" type="VBoxContainer" parent="MenuAnchor/MenuCard" unique_id=1139480630]
-layout_mode = 2
-theme_override_constants/separation = 0
-alignment = 1
-
-[node name="ContinueButton" type="Button" parent="MenuAnchor/MenuCard/ButtonsBox" unique_id=160880254]
-visible = false
-custom_minimum_size = Vector2(290, 31)
-layout_mode = 2
-text = "CONTINUE"
-
-[node name="NewGameButton" type="Button" parent="MenuAnchor/MenuCard/ButtonsBox" unique_id=1141790271]
-custom_minimum_size = Vector2(290, 31)
-layout_mode = 2
-text = "NEW GAME"
-
-[node name="TutorialButton" type="Button" parent="MenuAnchor/MenuCard/ButtonsBox" unique_id=1838966618]
-custom_minimum_size = Vector2(290, 31)
-layout_mode = 2
-text = "HOW TO PLAY"
-
-[node name="SettingsButton" type="Button" parent="MenuAnchor/MenuCard/ButtonsBox" unique_id=31821136]
-custom_minimum_size = Vector2(290, 31)
-layout_mode = 2
-text = "SETTINGS"
-
-[node name="QuitButton" type="Button" parent="MenuAnchor/MenuCard/ButtonsBox" unique_id=202341196]
-custom_minimum_size = Vector2(290, 31)
-layout_mode = 2
-text = "QUIT"
-
-[node name="FooterLabel" type="Label" parent="." unique_id=1500000015]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -34.0
-offset_bottom = -12.0
-grow_horizontal = 2
-grow_vertical = 0
-text = "ARROWS / WASD  ·  ENTER TO SELECT       © 2026 BOMBOMB"
-horizontal_alignment = 1
 
 [node name="CRTOverlay" type="ColorRect" parent="." unique_id=1500000016]
 material = SubResource("ShaderMaterial_crt")
@@ -214,6 +80,125 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="Layout" type="MarginContainer" parent="." unique_id=1500000005]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 72
+theme_override_constants/margin_top = 52
+theme_override_constants/margin_right = 56
+theme_override_constants/margin_bottom = 40
+
+[node name="LeftColumn" type="VBoxContainer" parent="Layout" unique_id=1500000006]
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="TitleLogo" type="Control" parent="Layout/LeftColumn" unique_id=485409306]
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("5_logo")
+
+[node name="LogoGap" type="Control" parent="Layout/LeftColumn" unique_id=1500000007]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ButtonsBox" type="VBoxContainer" parent="Layout/LeftColumn" unique_id=1139480630]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 6
+
+[node name="ContinueButton" type="Button" parent="Layout/LeftColumn/ButtonsBox" unique_id=160880254]
+visible = false
+custom_minimum_size = Vector2(320, 52)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "CONTINUE"
+alignment = 0
+
+[node name="NewGameButton" type="Button" parent="Layout/LeftColumn/ButtonsBox" unique_id=1141790271]
+custom_minimum_size = Vector2(320, 52)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "PLAY"
+alignment = 0
+
+[node name="TutorialButton" type="Button" parent="Layout/LeftColumn/ButtonsBox" unique_id=1838966618]
+custom_minimum_size = Vector2(320, 44)
+layout_mode = 2
+text = "TUTORIAL"
+alignment = 0
+
+[node name="SettingsButton" type="Button" parent="Layout/LeftColumn/ButtonsBox" unique_id=31821136]
+custom_minimum_size = Vector2(320, 44)
+layout_mode = 2
+text = "SETTINGS"
+alignment = 0
+
+[node name="QuitButton" type="Button" parent="Layout/LeftColumn/ButtonsBox" unique_id=202341196]
+custom_minimum_size = Vector2(320, 44)
+layout_mode = 2
+text = "QUIT"
+alignment = 0
+
+[node name="ColumnFill" type="Control" parent="Layout/LeftColumn" unique_id=1500000008]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="BestStageLabel" type="Label" parent="Layout/LeftColumn" unique_id=125076207]
+layout_mode = 2
+theme_type_variation = &"OverlayHintLabel"
+text = "BEST STAGE  0 / 10"
+
+[node name="HintsRow" type="HBoxContainer" parent="Layout" unique_id=1500000009]
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 8
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="MoveKey" type="PanelContainer" parent="Layout/HintsRow" unique_id=1500000010]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"Keycap"
+
+[node name="Label" type="Label" parent="Layout/HintsRow/MoveKey" unique_id=1500000011]
+layout_mode = 2
+text = "W / S"
+
+[node name="MoveLabel" type="Label" parent="Layout/HintsRow" unique_id=1500000012]
+layout_mode = 2
+theme_type_variation = &"OverlayHintLabel"
+text = "Move"
+
+[node name="HintGap" type="Control" parent="Layout/HintsRow" unique_id=1500000013]
+custom_minimum_size = Vector2(16, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="SelectKey" type="PanelContainer" parent="Layout/HintsRow" unique_id=1500000014]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"Keycap"
+
+[node name="Label" type="Label" parent="Layout/HintsRow/SelectKey" unique_id=1500000015]
+layout_mode = 2
+text = "ENTER"
+
+[node name="SelectLabel" type="Label" parent="Layout/HintsRow" unique_id=1500000017]
+layout_mode = 2
+theme_type_variation = &"OverlayHintLabel"
+text = "Select"
 
 [node name="TutorialPanel" parent="." unique_id=270608721 instance=ExtResource("2_m1kxf")]
 

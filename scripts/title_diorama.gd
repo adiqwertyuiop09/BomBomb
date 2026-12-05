@@ -28,7 +28,7 @@ const FRAMES_JUGGERNAUT: SpriteFrames = preload("res://resources/bosses/juggerna
 
 ## Loop the chase runs around: odd rows/columns are always open corridors in
 ## the real arena layout, and this one sits in the middle of the shot.
-const RING: Array[Vector2i] = [Vector2i(3, 5), Vector2i(13, 5), Vector2i(13, 7), Vector2i(3, 7)]
+const RING: Array[Vector2i] = [Vector2i(5, 5), Vector2i(11, 5), Vector2i(11, 7), Vector2i(5, 7)]
 ## Characters are drawn a bit larger than in-game so the chase reads at a distance.
 const ACTOR_SCALE: float = 1.25
 
@@ -38,6 +38,14 @@ const BOMB_FUSE: float = 2.0
 const BLAST_RANGE: int = 2
 const BRICK_REGROW_TIME: float = 7.0
 const BRICK_FILL: float = 0.4
+## Where the chase sits across the screen: 0.5 is dead centre, higher is
+## further right. 0.66 centres it in the open area right of the menu column.
+const CHASE_SCREEN_X: float = 0.66
+## Camera-to-chase distance, used to work out how wide the view is there.
+const CHASE_VIEW_DISTANCE: float = 10.7
+const CAMERA_HEIGHT: float = 6.4
+const CAMERA_BACK: float = 9.6
+const CAMERA_LOOK_Z: float = 0.3
 
 var _rng := RandomNumberGenerator.new()
 var _time: float = 0.0
@@ -56,7 +64,6 @@ var _bomb_timer: float = 1.4
 var _ambient_timer: float = 0.8
 
 var _camera: Camera3D
-var _camera_base := Transform3D()
 var _brick_mesh: BoxMesh
 var _brick_mat: StandardMaterial3D
 var _shadow_tex: GradientTexture2D
@@ -289,7 +296,7 @@ func _spawn_actors() -> void:
 	_add_actor(FRAMES_VOLATILE, 3.8, 0.2)
 	_add_actor(FRAMES_BRUTE, 5.0, 0.1)
 	_add_actor(FRAMES_JUGGERNAUT, 6.6, 0.05)
-	_lead_dist = 7.0  # start partway along the far row so everyone is on screen
+	_lead_dist = 5.5  # start near the end of the far row so everyone is on screen
 
 
 func _add_actor(frames: SpriteFrames, gap: float, wobble: float) -> void:
@@ -479,17 +486,27 @@ func _build_camera() -> void:
 	_camera.fov = 38.0
 	_camera.current = true
 	add_child(_camera)
-	_camera.position = Vector3(0.0, 6.4, 9.6)
-	_camera.look_at(Vector3(0.0, 0.0, 0.3), Vector3.UP)
-	_camera_base = _camera.transform
+
+
+## Pans the camera sideways so the chase lands at CHASE_SCREEN_X on any
+## aspect ratio (a 4:3 window sees less of the sides than 21:9).
+func _camera_pan_x() -> float:
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var aspect: float = view.x / maxf(view.y, 1.0)
+	var half_width: float = CHASE_VIEW_DISTANCE * tan(deg_to_rad(_camera.fov * 0.5)) * aspect
+	return -(CHASE_SCREEN_X - 0.5) * 2.0 * half_width
 
 
 func _update_camera(delta: float) -> void:
+	var pan: float = _camera_pan_x()
+	var base := Transform3D(Basis(), Vector3(pan, CAMERA_HEIGHT, CAMERA_BACK)).looking_at(
+		Vector3(pan, 0.0, CAMERA_LOOK_Z), Vector3.UP)
+
 	# Slow orbit sway around the arena centre: enough to sell the 3D, small
 	# enough that screen-left/right still match the sprites' run directions.
 	var yaw: float = deg_to_rad(sin(_time * 0.16) * 9.0)
 	var bob: float = sin(_time * 0.35) * 0.35
-	var t: Transform3D = _camera_base
+	var t: Transform3D = base
 	t.origin.y += bob
 	t = Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO) * t
 

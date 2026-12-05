@@ -1,6 +1,9 @@
 [gd_scene format=3 uid="uid://c3i47eorh5w6k"]
 
 [ext_resource type="Script" uid="uid://b2mw12gdecnd" path="res://scripts/tutorial_panel.gd" id="1_yt4dy"]
+[ext_resource type="Theme" path="res://resources/ui/bombomb_theme.tres" id="2_theme"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_tabs"]
 
 [node name="TutorialPanel" type="CanvasLayer" unique_id=270608721]
 process_mode = 3
@@ -8,91 +11,147 @@ layer = 30
 visible = false
 script = ExtResource("1_yt4dy")
 
-[node name="Backdrop" type="ColorRect" parent="." unique_id=313001705]
+[node name="Root" type="Control" parent="." unique_id=313001705]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.023529412, 0.039215688, 0.0627451, 0.8509804)
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
 
-[node name="CenterBox" type="CenterContainer" parent="Backdrop" unique_id=209777112]
-layout_mode = 0
+[node name="Scrim" type="Panel" parent="Root" unique_id=313001706]
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"Scrim"
 
-[node name="ModalCard" type="PanelContainer" parent="Backdrop/CenterBox" unique_id=1824145831]
-custom_minimum_size = Vector2(860, 520)
+[node name="Center" type="CenterContainer" parent="Root" unique_id=209777112]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Window" type="PanelContainer" parent="Root/Center" unique_id=1824145831]
+custom_minimum_size = Vector2(780, 0)
 layout_mode = 2
 
-[node name="Margin" type="MarginContainer" parent="Backdrop/CenterBox/ModalCard" unique_id=394987331]
+[node name="Body" type="VBoxContainer" parent="Root/Center/Window" unique_id=279152935]
 layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 18
+theme_override_constants/separation = 10
 
-[node name="MainVBox" type="VBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin" unique_id=279152935]
+[node name="Header" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=114857104]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TitleLabel" type="Label" parent="Root/Center/Window/Body/Header" unique_id=1133875256]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TitleLabel"
+text = "TUTORIAL"
+
+[node name="TabBasics" type="Button" parent="Root/Center/Window/Body/Header" unique_id=1133875257]
+layout_mode = 2
+size_flags_vertical = 8
+theme_type_variation = &"TabButton"
+toggle_mode = true
+button_pressed = true
+action_mode = 0
+button_group = SubResource("ButtonGroup_tabs")
+text = "BASICS"
+
+[node name="TabBombs" type="Button" parent="Root/Center/Window/Body/Header" unique_id=1133875258]
+layout_mode = 2
+size_flags_vertical = 8
+theme_type_variation = &"TabButton"
+toggle_mode = true
+action_mode = 0
+button_group = SubResource("ButtonGroup_tabs")
+text = "BOMBS"
+
+[node name="TabEnemies" type="Button" parent="Root/Center/Window/Body/Header" unique_id=1133875259]
+layout_mode = 2
+size_flags_vertical = 8
+theme_type_variation = &"TabButton"
+toggle_mode = true
+action_mode = 0
+button_group = SubResource("ButtonGroup_tabs")
+text = "ENEMIES"
+
+[node name="HeaderRule" type="HSeparator" parent="Root/Center/Window/Body" unique_id=1133875260]
+layout_mode = 2
+
+[node name="Pages" type="MarginContainer" parent="Root/Center/Window/Body" unique_id=1133875261]
+layout_mode = 2
+
+[node name="PageBasics" type="VBoxContainer" parent="Root/Center/Window/Body/Pages" unique_id=1133875262]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="HeaderRow" type="HBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox" unique_id=114857104]
-layout_mode = 2
-
-[node name="TitleLabel" type="Label" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/HeaderRow" unique_id=1133875256]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "SURVIVOR FIELD MANUAL"
-horizontal_alignment = 1
-
-[node name="TabBarRow" type="HBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox" unique_id=685830724]
-layout_mode = 2
-theme_override_constants/separation = 10
-alignment = 1
-
-[node name="TabObjectiveBtn" type="Button" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/TabBarRow" unique_id=709544838]
-custom_minimum_size = Vector2(248, 36)
-layout_mode = 2
-text = "1. Objective & Controls"
-
-[node name="TabArsenalBtn" type="Button" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/TabBarRow" unique_id=1433190621]
-custom_minimum_size = Vector2(248, 36)
-layout_mode = 2
-text = "2. Arsenal & Shop"
-
-[node name="TabThreatsBtn" type="Button" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/TabBarRow" unique_id=2023787785]
-custom_minimum_size = Vector2(248, 36)
-layout_mode = 2
-text = "3. Threats & Bosses"
-
-[node name="BodyPanel" type="PanelContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox" unique_id=47633785]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="BodyMargin" type="MarginContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel" unique_id=2044763523]
-layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 12
-
-[node name="Tab1Objective" type="VBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel/BodyMargin" unique_id=765658536]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Tab2Arsenal" type="VBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel/BodyMargin" unique_id=1683776124]
+[node name="PageBombs" type="VBoxContainer" parent="Root/Center/Window/Body/Pages" unique_id=1133875263]
 visible = false
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="PageEnemies" type="VBoxContainer" parent="Root/Center/Window/Body/Pages" unique_id=1133875264]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="FooterRule" type="HSeparator" parent="Root/Center/Window/Body" unique_id=1133875265]
+layout_mode = 2
+
+[node name="Footer" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=1133875266]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Tab3Threats" type="VBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel/BodyMargin" unique_id=324682983]
-visible = false
+[node name="SwitchKey" type="PanelContainer" parent="Root/Center/Window/Body/Footer" unique_id=1133875267]
 layout_mode = 2
-theme_override_constants/separation = 10
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"Keycap"
 
-[node name="FooterRow" type="HBoxContainer" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox" unique_id=1112610181]
+[node name="Label" type="Label" parent="Root/Center/Window/Body/Footer/SwitchKey" unique_id=1133875268]
 layout_mode = 2
-alignment = 1
+text = "A / D"
 
-[node name="CloseButton" type="Button" parent="Backdrop/CenterBox/ModalCard/Margin/MainVBox/FooterRow" unique_id=1790098906]
-custom_minimum_size = Vector2(190, 40)
+[node name="SwitchLabel" type="Label" parent="Root/Center/Window/Body/Footer" unique_id=1133875269]
 layout_mode = 2
+theme_type_variation = &"HintLabel"
+text = "Switch tab"
+
+[node name="FooterGap" type="Control" parent="Root/Center/Window/Body/Footer" unique_id=1133875270]
+custom_minimum_size = Vector2(14, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BackKey" type="PanelContainer" parent="Root/Center/Window/Body/Footer" unique_id=1133875271]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"Keycap"
+
+[node name="Label" type="Label" parent="Root/Center/Window/Body/Footer/BackKey" unique_id=1133875272]
+layout_mode = 2
+text = "ESC"
+
+[node name="BackLabel" type="Label" parent="Root/Center/Window/Body/Footer" unique_id=1133875273]
+layout_mode = 2
+theme_type_variation = &"HintLabel"
 text = "Back"
+
+[node name="FooterFill" type="Control" parent="Root/Center/Window/Body/Footer" unique_id=1133875274]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="CloseButton" type="Button" parent="Root/Center/Window/Body/Footer" unique_id=1133875275]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "BACK"

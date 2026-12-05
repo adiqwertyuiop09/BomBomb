@@ -1,64 +1,61 @@
 class_name GameOverOverlay
 extends CanvasLayer
+## End-of-run overlay. Styling comes from res://resources/ui/bombomb_theme.tres.
+## main.gd calls show_game_over() / hide_overlay() and listens for the
+## retry_stage_requested / new_run_requested / main_menu_requested signals.
 
 signal retry_stage_requested
 signal new_run_requested
 signal main_menu_requested
 
-@onready var title_label: Label = $Backdrop/CenterBox/Card/Margin/VBox/TitleLabel
-@onready var reason_label: Label = $Backdrop/CenterBox/Card/Margin/VBox/ReasonLabel
-@onready var stage_value_label: Label = $Backdrop/CenterBox/Card/Margin/VBox/StatsBox/StageRow/StageValue
-@onready var coins_value_label: Label = $Backdrop/CenterBox/Card/Margin/VBox/StatsBox/CoinsRow/CoinValueGroup/CoinsValue
-@onready var retry_stage_button: Button = $Backdrop/CenterBox/Card/Margin/VBox/ButtonsRow/RetryStageButton
-@onready var new_run_button: Button = $Backdrop/CenterBox/Card/Margin/VBox/ButtonsRow/NewRunButton
-@onready var main_menu_button: Button = $Backdrop/CenterBox/Card/Margin/VBox/ButtonsRow/MainMenuButton
+## Reason strings come from main.gd in upper case; show them as plain lines.
+## Anything not listed is shown as passed in.
+const REASON_TEXT: Dictionary = {
+	"OUT OF HEARTS": "Out of hearts",
+	"TIME EXPIRED (00:00)": "Out of time",
+	"DEFEATED IN THE ARENA": "Defeated",
+}
+
+@onready var title_label: Label = $Root/Layout/Column/TitleLabel
+@onready var reason_label: Label = $Root/Layout/Column/ReasonLabel
+@onready var stage_value_label: Label = $Root/Layout/Column/Stats/StageStat/StageValue
+@onready var coins_value_label: Label = $Root/Layout/Column/Stats/CoinsStat/CoinValueGroup/CoinsValue
+@onready var retry_stage_button: Button = $Root/Layout/Column/ButtonsBox/RetryStageButton
+@onready var new_run_button: Button = $Root/Layout/Column/ButtonsBox/NewRunButton
+@onready var main_menu_button: Button = $Root/Layout/Column/ButtonsBox/MainMenuButton
 
 
 func _ready() -> void:
 	visible = false
-	_style_main_menu_button()
-	if retry_stage_button != null:
-		retry_stage_button.pressed.connect(_on_retry_stage_pressed)
-	if new_run_button != null:
-		new_run_button.pressed.connect(_on_new_run_pressed)
-	if main_menu_button != null:
-		main_menu_button.pressed.connect(_on_main_menu_pressed)
+	retry_stage_button.pressed.connect(_on_retry_stage_pressed)
+	new_run_button.pressed.connect(_on_new_run_pressed)
+	main_menu_button.pressed.connect(_on_main_menu_pressed)
+	MenuFocus.follow_mouse(_menu_buttons())
 
 
 func show_game_over(stage_reached: int, coins_earned: int, reason_text: String = "DEFEATED IN THE ARENA", is_victory: bool = false) -> void:
-	if title_label != null:
-		title_label.text = "ARENA CLEARED!" if is_victory else "GAME OVER"
-		if title_label.label_settings != null:
-			title_label.label_settings.font_color = Color("#ffd15c") if is_victory else Color("#ff4d5e")
+	title_label.text = "ARENA CLEARED" if is_victory else "GAME OVER"
+	title_label.theme_type_variation = &"AccentTitleLabel" if is_victory else &"DangerTitleLabel"
+	reason_label.text = str(REASON_TEXT.get(reason_text, reason_text))
+	stage_value_label.text = str(maxi(1, stage_reached))
+	coins_value_label.text = str(maxi(0, coins_earned))
 
-	if reason_label != null:
-		reason_label.text = reason_text
-
-	if stage_value_label != null:
-		stage_value_label.text = "Stage %d" % maxi(1, stage_reached)
-
-	if coins_value_label != null:
-		coins_value_label.text = str(maxi(0, coins_earned))
-
-	if retry_stage_button != null:
-		retry_stage_button.visible = not is_victory
-		retry_stage_button.text = "Retry Stage"
-
-	if new_run_button != null:
-		new_run_button.text = "New Run"
-
-	if main_menu_button != null:
-		main_menu_button.text = "Main Menu"
+	# After a win there is no stage to retry, so NEW RUN takes the lead.
+	retry_stage_button.visible = not is_victory
+	new_run_button.theme_type_variation = &"PrimaryButton" if is_victory else &""
+	new_run_button.custom_minimum_size.y = 52.0 if is_victory else 44.0
 
 	visible = true
-	if not is_victory and retry_stage_button != null:
-		retry_stage_button.grab_focus()
-	elif new_run_button != null:
-		new_run_button.grab_focus()
+	MenuFocus.chain(_menu_buttons())
+	(new_run_button if is_victory else retry_stage_button).grab_focus()
 
 
 func hide_overlay() -> void:
 	visible = false
+
+
+func _menu_buttons() -> Array:
+	return [retry_stage_button, new_run_button, main_menu_button]
 
 
 func _on_retry_stage_pressed() -> void:
@@ -81,31 +78,3 @@ func _on_main_menu_pressed() -> void:
 	visible = false
 	get_tree().paused = false
 	main_menu_requested.emit()
-
-
-func _style_main_menu_button() -> void:
-	if main_menu_button == null:
-		return
-	var norm := StyleBoxFlat.new()
-	norm.bg_color = Color(0.106, 0.141, 0.2, 1.0)
-	norm.border_color = Color(0.278, 0.365, 0.478, 1.0)
-	norm.set_border_width_all(1)
-	norm.set_corner_radius_all(6)
-	norm.content_margin_left = 12.0
-	norm.content_margin_right = 12.0
-	norm.content_margin_top = 8.0
-	norm.content_margin_bottom = 8.0
-
-	var hov := StyleBoxFlat.new()
-	hov.bg_color = Color(0.149, 0.2, 0.278, 1.0)
-	hov.border_color = Color(0.412, 0.529, 0.678, 1.0)
-	hov.set_border_width_all(1)
-	hov.set_corner_radius_all(6)
-	hov.content_margin_left = 12.0
-	hov.content_margin_right = 12.0
-	hov.content_margin_top = 8.0
-	hov.content_margin_bottom = 8.0
-
-	main_menu_button.add_theme_stylebox_override("normal", norm)
-	main_menu_button.add_theme_stylebox_override("hover", hov)
-	main_menu_button.add_theme_stylebox_override("focus", hov)

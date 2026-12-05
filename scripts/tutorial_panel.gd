@@ -1,84 +1,124 @@
 class_name TutorialPanel
 extends CanvasLayer
+## Tutorial overlay shared by the main menu and the pause menu.
+## Three tabs of sprite + keycap callouts; all styling comes from
+## res://resources/ui/bombomb_theme.tres. Every number here mirrors the
+## gameplay code (bomb.gd, explosion.gd, game_state.gd, main.gd, boss.gd).
 
 signal closed
 
+const TEX_TILES: Texture2D = preload("res://assets/sprites/arena_tiles.png")
+const TEX_PORTAL: Texture2D = preload("res://assets/sprites/exit_portal.png")
+const TEX_HEART: Texture2D = preload("res://assets/sprites/icon_heart.png")
 const TEX_BOMB_CLASSIC: Texture2D = preload("res://assets/sprites/bomb_classic.png")
 const TEX_BOMB_SPIKE: Texture2D = preload("res://assets/sprites/bomb_spike.png")
 const TEX_BOMB_FROST: Texture2D = preload("res://assets/sprites/bomb_frost.png")
 const TEX_BOMB_NAPALM: Texture2D = preload("res://assets/sprites/bomb_napalm.png")
 const TEX_BOMB_REMOTE: Texture2D = preload("res://assets/sprites/bomb_remote.png")
 const TEX_NUKE: Texture2D = preload("res://assets/sprites/icon_nuke.png")
-const TEX_PICKUP_BOMB: Texture2D = preload("res://assets/sprites/pickup_bomb_up.png")
-const TEX_SHOP_RESUPPLY: Texture2D = preload("res://assets/sprites/shop_resupply.png")
-const TEX_PORTAL: Texture2D = preload("res://assets/sprites/exit_portal.png")
+const TEX_COIN: Texture2D = preload("res://assets/sprites/pickup_coin.png")
+const TEX_BOMB_UP: Texture2D = preload("res://assets/sprites/pickup_bomb_up.png")
+const TEX_FLAME_UP: Texture2D = preload("res://assets/sprites/pickup_flame_up.png")
+const TEX_SPEED: Texture2D = preload("res://assets/sprites/pickup_speed_boots.png")
 const TEX_SHAMBLER: Texture2D = preload("res://assets/sprites/zombie_shambler.png")
 const TEX_SPRINTER: Texture2D = preload("res://assets/sprites/zombie_sprinter.png")
-const TEX_BRUTE: Texture2D = preload("res://assets/sprites/zombie_brute.png")
 const TEX_VOLATILE: Texture2D = preload("res://assets/sprites/zombie_volatile.png")
+const TEX_BRUTE: Texture2D = preload("res://assets/sprites/zombie_brute.png")
 const TEX_JUGGERNAUT: Texture2D = preload("res://assets/sprites/boss_juggernaut.png")
-const TEX_ABOMINATION: Texture2D = preload("res://assets/sprites/boss_abomination_king.png")
+const TEX_KING: Texture2D = preload("res://assets/sprites/boss_abomination_king.png")
+
+const BRICK_REGION := Rect2(192, 0, 48, 48)  # cracked brick in arena_tiles.png
+
+const CONTROLS: Array = [
+	["W A S D", "Move"],
+	["SPACE", "Drop bomb"],
+	["1 - 5", "Switch bomb"],
+	["E", "Detonate C4"],
+	["R", "Fire nuke"],
+	["ESC", "Pause"],
+]
+
+const BOMBS: Array = [
+	{"tex": TEX_BOMB_CLASSIC, "name": "Classic", "key": "1", "note": "Stops at the first brick", "unlock": "Unlimited"},
+	{"tex": TEX_BOMB_SPIKE, "name": "Spike", "key": "2", "note": "Blasts through bricks", "unlock": "Level 2"},
+	{"tex": TEX_BOMB_FROST, "name": "Frost", "key": "3", "note": "Freezes zombies for 3s", "unlock": "Level 3"},
+	{"tex": TEX_BOMB_NAPALM, "name": "Napalm", "key": "4", "note": "Leaves fire for 3s", "unlock": "Level 4"},
+	{"tex": TEX_BOMB_REMOTE, "name": "Remote C4", "key": "5", "note": "No fuse, press E to blow", "unlock": "Level 5"},
+	{"tex": TEX_NUKE, "name": "Nuke", "key": "R", "note": "5x5 blast, never hurts you", "unlock": "Full charge"},
+]
+
+const PICKUPS: Array = [
+	[TEX_COIN, "+10 coins"],
+	[TEX_BOMB_UP, "+1 bomb"],
+	[TEX_FLAME_UP, "+1 range"],
+	[TEX_SPEED, "+25 speed"],
+]
+
+const ENEMIES: Array = [
+	{"tex": TEX_SHAMBLER, "name": "Shambler", "hp": 1, "note": "Slow, wanders the lanes", "tag": ""},
+	{"tex": TEX_SPRINTER, "name": "Sprinter", "hp": 1, "note": "Rushes you on sight", "tag": ""},
+	{"tex": TEX_VOLATILE, "name": "Volatile", "hp": 1, "note": "Explodes when killed", "tag": ""},
+	{"tex": TEX_BRUTE, "name": "Riot Brute", "hp": 3, "note": "Slow and armored", "tag": ""},
+	{"tex": TEX_JUGGERNAUT, "name": "Juggernaut", "hp": 8, "note": "Charges lanes, walls stun it", "tag": "STAGE 5"},
+	{"tex": TEX_KING, "name": "Abomination King", "hp": 14, "note": "Summons zombies, shockwaves at half HP", "tag": "STAGE 10"},
+]
 
 var active_tab: int = 0
 var _tab_buttons: Array[Button] = []
-var _tab_pages: Array[Control] = []
-var _tab_active_style: StyleBoxFlat
-var _tab_idle_style: StyleBoxFlat
-var _card_style: StyleBoxFlat
-var _keycap_style: StyleBoxFlat
+var _pages: Array[Control] = []
 
-@onready var modal_card: PanelContainer = $Backdrop/CenterBox/ModalCard
-@onready var title_label: Label = $Backdrop/CenterBox/ModalCard/Margin/MainVBox/HeaderRow/TitleLabel
-@onready var tab_btn_1: Button = $Backdrop/CenterBox/ModalCard/Margin/MainVBox/TabBarRow/TabObjectiveBtn
-@onready var tab_btn_2: Button = $Backdrop/CenterBox/ModalCard/Margin/MainVBox/TabBarRow/TabArsenalBtn
-@onready var tab_btn_3: Button = $Backdrop/CenterBox/ModalCard/Margin/MainVBox/TabBarRow/TabThreatsBtn
-@onready var body_panel: PanelContainer = $Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel
-@onready var tab_page_1: VBoxContainer = $Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel/BodyMargin/Tab1Objective
-@onready var tab_page_2: VBoxContainer = $Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel/BodyMargin/Tab2Arsenal
-@onready var tab_page_3: VBoxContainer = $Backdrop/CenterBox/ModalCard/Margin/MainVBox/BodyPanel/BodyMargin/Tab3Threats
-@onready var close_button: Button = $Backdrop/CenterBox/ModalCard/Margin/MainVBox/FooterRow/CloseButton
+@onready var tab_basics: Button = $Root/Center/Window/Body/Header/TabBasics
+@onready var tab_bombs: Button = $Root/Center/Window/Body/Header/TabBombs
+@onready var tab_enemies: Button = $Root/Center/Window/Body/Header/TabEnemies
+@onready var pages_box: MarginContainer = $Root/Center/Window/Body/Pages
+@onready var page_basics: VBoxContainer = $Root/Center/Window/Body/Pages/PageBasics
+@onready var page_bombs: VBoxContainer = $Root/Center/Window/Body/Pages/PageBombs
+@onready var page_enemies: VBoxContainer = $Root/Center/Window/Body/Pages/PageEnemies
+@onready var close_button: Button = $Root/Center/Window/Body/Footer/CloseButton
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	_init_styles()
-	_apply_chrome_styles()
 
-	_tab_buttons = [tab_btn_1, tab_btn_2, tab_btn_3]
-	_tab_pages = [tab_page_1, tab_page_2, tab_page_3]
-
+	_tab_buttons = [tab_basics, tab_bombs, tab_enemies]
+	_pages = [page_basics, page_bombs, page_enemies]
 	for i in range(_tab_buttons.size()):
-		var btn: Button = _tab_buttons[i]
-		if btn != null:
-			var idx: int = i
-			btn.pressed.connect(func() -> void:
-				SfxManager.play("ui_click")
-				select_tab(idx)
-			)
+		_tab_buttons[i].pressed.connect(_on_tab_pressed.bind(i))
+	close_button.pressed.connect(_on_close_pressed)
+	MenuFocus.follow_mouse([close_button])
 
-	if close_button != null:
-		close_button.pressed.connect(_on_close_pressed)
-
-	_populate_tab_1()
-	_populate_tab_2()
-	_populate_tab_3()
+	_build_basics()
+	_build_bombs()
+	_build_enemies()
+	_lock_page_height.call_deferred()
 	select_tab(0)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	# Left/right (arrows, A/D, d-pad) switch tabs from anywhere in the panel.
+	if event.is_action_pressed("ui_left") or event.is_action_pressed("move_left"):
+		_step_tab(-1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_right") or event.is_action_pressed("move_right"):
+		_step_tab(1)
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("pause_game"):
+	if event.is_action_pressed("pause_game") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_on_close_pressed()
 
 
 func open_panel(initial_tab: int = 0) -> void:
-	select_tab(clampi(initial_tab, 0, 2))
+	select_tab(clampi(initial_tab, 0, _tab_buttons.size() - 1))
 	visible = true
-	if close_button != null:
-		close_button.grab_focus()
+	_tab_buttons[active_tab].grab_focus()
 
 
 func close_panel() -> void:
@@ -89,18 +129,47 @@ func close_panel() -> void:
 
 
 func select_tab(tab_index: int) -> void:
-	active_tab = clampi(tab_index, 0, 2)
-	for i in range(_tab_pages.size()):
-		if _tab_pages[i] != null:
-			_tab_pages[i].visible = (i == active_tab)
+	active_tab = clampi(tab_index, 0, _tab_buttons.size() - 1)
+	for i in range(_pages.size()):
+		_pages[i].visible = (i == active_tab)
+	_tab_buttons[active_tab].set_pressed_no_signal(true)
 	for i in range(_tab_buttons.size()):
-		var btn: Button = _tab_buttons[i]
-		if btn != null:
-			var is_sel: bool = (i == active_tab)
-			btn.add_theme_stylebox_override("normal", _tab_active_style if is_sel else _tab_idle_style)
-			btn.add_theme_stylebox_override("hover", _tab_active_style if is_sel else _tab_idle_style)
-			btn.add_theme_stylebox_override("focus", _tab_active_style if is_sel else _tab_idle_style)
-			btn.add_theme_color_override("font_color", Color("#ffd95a") if is_sel else Color("#93a4bc"))
+		if i != active_tab:
+			_tab_buttons[i].set_pressed_no_signal(false)
+	_wire_focus()
+
+
+func _step_tab(direction: int) -> void:
+	var had_tab_focus: bool = _tab_buttons.any(func(b: Button) -> bool: return b.has_focus())
+	select_tab(wrapi(active_tab + direction, 0, _tab_buttons.size()))
+	SfxManager.play("ui_click", 0.5, 1.2)
+	if had_tab_focus:
+		_tab_buttons[active_tab].grab_focus()
+
+
+## Tabs form a row; BACK sits below and returns to whichever tab is open.
+func _wire_focus() -> void:
+	MenuFocus.chain(_tab_buttons, true)
+	var active: Button = _tab_buttons[active_tab]
+	for b in _tab_buttons:
+		b.focus_neighbor_bottom = b.get_path_to(close_button)
+	close_button.focus_neighbor_top = close_button.get_path_to(active)
+	close_button.focus_neighbor_bottom = close_button.get_path_to(active)
+	close_button.focus_neighbor_left = close_button.get_path_to(close_button)
+	close_button.focus_neighbor_right = close_button.get_path_to(close_button)
+
+
+## Keeps the window the same size on every tab so it doesn't jump around.
+func _lock_page_height() -> void:
+	var tallest: float = 0.0
+	for p in _pages:
+		tallest = maxf(tallest, p.get_combined_minimum_size().y)
+	pages_box.custom_minimum_size.y = tallest
+
+
+func _on_tab_pressed(index: int) -> void:
+	SfxManager.play("ui_click")
+	select_tab(index)
 
 
 func _on_close_pressed() -> void:
@@ -108,259 +177,190 @@ func _on_close_pressed() -> void:
 	close_panel()
 
 
-func _init_styles() -> void:
-	_tab_active_style = _make_box(Color("#1f2d40"), Color("#f5bd33"), 2, 6, 14, 7)
-	_tab_idle_style = _make_box(Color("#121924"), Color("#2a384c"), 1, 6, 14, 7)
-	_card_style = _make_box(Color("#131c28"), Color("#28374b"), 1, 6, 10, 8)
-	_keycap_style = _make_box(Color("#1e2b3d"), Color("#647c9c"), 1, 4, 8, 4)
+# --- Pages -------------------------------------------------------------------
 
+func _build_basics() -> void:
+	var brick := AtlasTexture.new()
+	brick.atlas = TEX_TILES
+	brick.region = BRICK_REGION
 
-func _apply_chrome_styles() -> void:
-	if modal_card != null:
-		var outer := _make_box(Color("#0d131d"), Color("#f5bd33"), 2, 8, 0, 0)
-		outer.shadow_size = 18
-		outer.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
-		modal_card.add_theme_stylebox_override("panel", outer)
-
-	if title_label != null:
-		title_label.label_settings = _make_label_settings(24, Color("#ffd95a"))
-
-	if body_panel != null:
-		body_panel.add_theme_stylebox_override("panel", _make_box(Color("#0a0f17"), Color("#223042"), 1, 6, 0, 0))
-
-	if close_button != null:
-		var btn_norm := _make_box(Color("#1f3046"), Color("#f5bd33"), 2, 6, 22, 8)
-		var btn_hov := _make_box(Color("#2a415e"), Color("#ffe57f"), 2, 6, 22, 8)
-		close_button.add_theme_stylebox_override("normal", btn_norm)
-		close_button.add_theme_stylebox_override("hover", btn_hov)
-		close_button.add_theme_stylebox_override("focus", btn_hov)
-		close_button.add_theme_color_override("font_color", Color("#ffffff"))
-
-
-func _populate_tab_1() -> void:
-	if tab_page_1 == null or tab_page_1.get_child_count() > 0:
-		return
-
-	var loop_header := Label.new()
-	loop_header.text = "CORE SURVIVAL LOOP (10 STAGES)"
-	loop_header.label_settings = _make_label_settings(14, Color("#7de2ff"))
-	tab_page_1.add_child(loop_header)
-
-	var steps_row := HBoxContainer.new()
-	steps_row.add_theme_constant_override("separation", 10)
-	tab_page_1.add_child(steps_row)
-
-	steps_row.add_child(_build_step_card(
-		TEX_BOMB_CLASSIC,
-		"1. BREAK BRICKS",
-		"Blast cracked walls to uncover Coins, Powerups, and the hidden Exit Portal."
-	))
-	steps_row.add_child(_build_step_card(
-		TEX_SHAMBLER,
-		"2. CLEAR ZOMBIES",
-		"Eliminate all zombies in the arena (plus Bosses on Stages 5 & 10) to unlock the Exit."
-	))
-	steps_row.add_child(_build_step_card(
-		TEX_PORTAL,
-		"3. ENTER PORTAL",
-		"Step into the active Portal to auto-save your run and fight through Stage 10!"
-	))
-
-	var ctrl_header := Label.new()
-	ctrl_header.text = "CONTROLS & KEYBINDS"
-	ctrl_header.label_settings = _make_label_settings(14, Color("#ffd95a"))
-	tab_page_1.add_child(ctrl_header)
-
-	var key_grid := GridContainer.new()
-	key_grid.columns = 2
-	key_grid.add_theme_constant_override("h_separation", 12)
-	key_grid.add_theme_constant_override("v_separation", 8)
-	tab_page_1.add_child(key_grid)
-
-	var bindings: Array[Dictionary] = [
-		{"key": "WASD / ARROWS", "desc": "Move Survivor through arena lanes"},
-		{"key": "SPACE", "desc": "Plant active bomb on current grid tile"},
-		{"key": "1 - 5", "desc": "Switch Bomb Slot (unlocked by leveling up)"},
-		{"key": "E", "desc": "Detonate all planted Remote C4 charges"},
-		{"key": "R", "desc": "Unleash Tactical Nuke (at 100% Ultimate)"},
-		{"key": "ESC", "desc": "Pause Game / Close active overlay"},
+	var steps := HBoxContainer.new()
+	steps.add_theme_constant_override("separation", 0)
+	page_basics.add_child(steps)
+	var step_data: Array = [
+		[brick, "Break bricks", "Hides coins and the portal"],
+		[TEX_SHAMBLER, "Clear every zombie", "Unlocks the portal"],
+		[TEX_PORTAL, "Enter the portal", "Saves and moves on"],
 	]
-	for b in bindings:
-		key_grid.add_child(_build_keycap_row(str(b["key"]), str(b["desc"])))
+	for i in range(step_data.size()):
+		if i > 0:
+			var arrow := _label(">", &"HeadingLabel")
+			arrow.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			arrow.custom_minimum_size.y = 56.0
+			arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			arrow.self_modulate.a = 0.4
+			steps.add_child(arrow)
+		var step := VBoxContainer.new()
+		step.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		step.add_theme_constant_override("separation", 4)
+		steps.add_child(step)
+		var icon := _icon(step_data[i][0], 56.0)
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		step.add_child(icon)
+		var caption := _label(step_data[i][1], &"HeadingLabel")
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		step.add_child(caption)
+		var sub := _label(step_data[i][2], &"HintLabel")
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		step.add_child(sub)
 
-
-func _populate_tab_2() -> void:
-	if tab_page_2 == null or tab_page_2.get_child_count() > 0:
-		return
+	page_basics.add_child(_rule())
+	page_basics.add_child(_label("CONTROLS", &"HintLabel"))
 
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 8)
-	tab_page_2.add_child(grid)
+	grid.add_theme_constant_override("h_separation", 48)
+	grid.add_theme_constant_override("v_separation", 10)
+	page_basics.add_child(grid)
+	for c in CONTROLS:
+		var cell := HBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_constant_override("separation", 12)
+		cell.add_child(_keycap(c[0], 88.0))
+		cell.add_child(_label(c[1]))
+		grid.add_child(cell)
 
-	var items: Array[Dictionary] = [
-		{"tex": TEX_BOMB_CLASSIC, "title": "Classic Bomb [1] (∞)", "desc": "Standard cross-blast; breaks first brick hit per lane."},
-		{"tex": TEX_BOMB_SPIKE, "title": "Spike Bomb [2] (Lv 2)", "desc": "Piercing blast that slices straight through multiple bricks."},
-		{"tex": TEX_BOMB_FROST, "title": "Frost Bomb [3] (Lv 3)", "desc": "Deals 1 DMG and freezes zombies 3.0s (Bosses 1.5s)."},
-		{"tex": TEX_BOMB_NAPALM, "title": "Napalm Bomb [4] (Lv 4)", "desc": "Leaves burning fire tiles for 3.0s that scorch enemies."},
-		{"tex": TEX_BOMB_REMOTE, "title": "Remote C4 [5] (Lv 5)", "desc": "No fuse timer — press [E] anytime to trigger traps."},
-		{"tex": TEX_NUKE, "title": "Tactical Nuke [R]", "desc": "At 100% charge, clears a 5×5 zone for 3 DMG (player-safe!)."},
-		{"tex": TEX_PICKUP_BOMB, "title": "Arena Pickups", "desc": "Coins (+10), Bomb Up (+1), Flame Up (+1), Speed Boots (+25)."},
-		{"tex": TEX_SHOP_RESUPPLY, "title": "Supply Shop (2, 4, 6, 8)", "desc": "Spend Coins on Medkits, Permanent Upgrades, & Ammo Resupply."},
-	]
-	for entry in items:
-		grid.add_child(_build_info_card(entry["tex"] as Texture2D, str(entry["title"]), str(entry["desc"]), Color("#ffd95a")))
-
-
-func _populate_tab_3() -> void:
-	if tab_page_3 == null or tab_page_3.get_child_count() > 0:
-		return
-
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 8)
-	tab_page_3.add_child(grid)
-
-	var threats: Array[Dictionary] = [
-		{"tex": TEX_SHAMBLER, "title": "Shambler (1 HP)", "desc": "Slow corridor walker. Reliable early XP & Coin fodder."},
-		{"tex": TEX_SPRINTER, "title": "Sprinter (1 HP)", "desc": "Fast hunter — accelerates toward you on clear sightlines!"},
-		{"tex": TEX_BRUTE, "title": "Riot Brute (3 HP)", "desc": "Armored tank with overhead HP bar. Use Napalm or traps."},
-		{"tex": TEX_VOLATILE, "title": "Volatile (1 HP)", "desc": "Flashes 0.35s on death then triggers a 1-tile cross blast!"},
-		{"tex": TEX_JUGGERNAUT, "title": "Stage 5: The Juggernaut (8 HP)", "desc": "Flashes red then charges lanes; stone walls stun it 1.5s!"},
-		{"tex": TEX_ABOMINATION, "title": "Stage 10: Abomination King (14 HP)", "desc": "Summons minions; at ≤7 HP enrages with 3-tile shockwaves!"},
-	]
-	for entry in threats:
-		grid.add_child(_build_info_card(entry["tex"] as Texture2D, str(entry["title"]), str(entry["desc"]), Color("#ff7b89")))
-
-	var warn_panel := PanelContainer.new()
-	warn_panel.add_theme_stylebox_override("panel", _make_box(Color("#2a1218"), Color("#ff5263"), 2, 6, 12, 8))
-	var warn_lbl := Label.new()
-	warn_lbl.text = "SELF-BLAST WARNING: Your own bomb flames and Volatile death blasts deal 1 Heart of damage to you! Always step around corners before detonation."
-	warn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	warn_lbl.label_settings = _make_label_settings(12, Color("#ffb8c0"))
-	warn_panel.add_child(warn_lbl)
-	tab_page_3.add_child(warn_panel)
+	page_basics.add_child(_rule())
+	var warn := HBoxContainer.new()
+	warn.add_theme_constant_override("separation", 10)
+	warn.add_child(_icon(TEX_HEART, 20.0))
+	warn.add_child(_label("Your own blasts cost you a heart.", &"DangerLabel"))
+	page_basics.add_child(warn)
 
 
-func _build_step_card(tex: Texture2D, heading: String, body_text: String) -> PanelContainer:
-	var card := PanelContainer.new()
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", _card_style)
+func _build_bombs() -> void:
+	for i in range(BOMBS.size()):
+		if i > 0:
+			page_bombs.add_child(_rule())
+		var b: Dictionary = BOMBS[i]
+		var row := _row()
+		row.add_child(_icon(b["tex"], 32.0))
+		row.add_child(_sized(_label(b["name"]), 120.0))
+		row.add_child(_keycap(b["key"], 36.0))
+		var note := _label(b["note"], &"HintLabel")
+		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(note)
+		var unlock := _label(b["unlock"], &"HintLabel")
+		unlock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(_sized(unlock, 100.0))
+		page_bombs.add_child(row)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	card.add_child(vbox)
-
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(top_row)
-
-	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(28, 28)
-	icon.texture = tex
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	top_row.add_child(icon)
-
-	var title_lbl := Label.new()
-	title_lbl.text = heading
-	title_lbl.label_settings = _make_label_settings(13, Color("#ffd95a"))
-	top_row.add_child(title_lbl)
-
-	var desc_lbl := Label.new()
-	desc_lbl.text = body_text
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.label_settings = _make_label_settings(12, Color("#cbd5e1"))
-	vbox.add_child(desc_lbl)
-
-	return card
+	page_bombs.add_child(_rule())
+	page_bombs.add_child(_label("PICKUPS", &"HintLabel"))
+	var pickups := HBoxContainer.new()
+	pickups.add_theme_constant_override("separation", 28)
+	pickups.custom_minimum_size.y = 36.0
+	for p in PICKUPS:
+		var item := HBoxContainer.new()
+		item.add_theme_constant_override("separation", 8)
+		item.add_child(_icon(p[0], 26.0))
+		item.add_child(_label(p[1]))
+		pickups.add_child(item)
+	page_bombs.add_child(pickups)
+	page_bombs.add_child(_label("Bombs 2 to 5 have limited ammo. Shop after stages 2, 4, 6 and 8.", &"HintLabel"))
 
 
-func _build_keycap_row(key_text: String, action_desc: String) -> PanelContainer:
-	var row_card := PanelContainer.new()
-	row_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row_card.add_theme_stylebox_override("panel", _card_style)
+func _build_enemies() -> void:
+	for i in range(ENEMIES.size()):
+		if i > 0:
+			page_enemies.add_child(_rule())
+		var e: Dictionary = ENEMIES[i]
+		var row := _row()
+		row.add_child(_icon(e["tex"], 40.0))
 
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
-	row_card.add_child(hbox)
+		var name_col := VBoxContainer.new()
+		name_col.add_theme_constant_override("separation", 0)
+		name_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		name_col.add_child(_label(e["name"]))
+		if not str(e["tag"]).is_empty():
+			name_col.add_child(_label(e["tag"], &"AccentLabel"))
+		row.add_child(_sized(name_col, 170.0))
 
+		var hp := HBoxContainer.new()
+		hp.add_theme_constant_override("separation", 6)
+		hp.add_child(_icon(TEX_HEART, 16.0))
+		hp.add_child(_label(str(e["hp"])))
+		row.add_child(_sized(hp, 56.0))
+
+		var note := _label(e["note"], &"HintLabel")
+		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(note)
+		page_enemies.add_child(row)
+
+
+# --- Building blocks ---------------------------------------------------------
+
+func _label(text: String, variation: StringName = &"") -> Label:
+	var l := Label.new()
+	l.text = text
+	l.theme_type_variation = variation
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+
+func _keycap(text: String, min_width: float) -> PanelContainer:
 	var cap := PanelContainer.new()
-	cap.custom_minimum_size = Vector2(118, 28)
-	cap.add_theme_stylebox_override("panel", _keycap_style)
-	var cap_lbl := Label.new()
-	cap_lbl.text = key_text
-	cap_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cap_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	cap_lbl.label_settings = _make_label_settings(12, Color("#ffe47a"))
-	cap.add_child(cap_lbl)
-	hbox.add_child(cap)
-
-	var desc := Label.new()
-	desc.text = action_desc
-	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.label_settings = _make_label_settings(12, Color("#d6e0ee"))
-	hbox.add_child(desc)
-
-	return row_card
+	cap.theme_type_variation = &"Keycap"
+	cap.custom_minimum_size.x = min_width
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := _label(text)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.add_child(l)
+	return cap
 
 
-func _build_info_card(tex: Texture2D, heading: String, desc_text: String, title_col: Color) -> PanelContainer:
-	var card := PanelContainer.new()
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", _card_style)
-
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
-	card.add_child(hbox)
-
-	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(34, 34)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	icon.texture = tex
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hbox.add_child(icon)
-
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 2)
-	hbox.add_child(col)
-
-	var t_lbl := Label.new()
-	t_lbl.text = heading
-	t_lbl.label_settings = _make_label_settings(13, title_col)
-	col.add_child(t_lbl)
-
-	var d_lbl := Label.new()
-	d_lbl.text = desc_text
-	d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d_lbl.label_settings = _make_label_settings(11, Color("#cbd5e1"))
-	col.add_child(d_lbl)
-
-	return card
+func _icon(tex: Texture2D, edge: float) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = _trimmed(tex)
+	r.custom_minimum_size = Vector2(edge, edge)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return r
 
 
-static func _make_box(bg: Color, border: Color, bw: int, radius: int, pad_x: int, pad_y: int) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(radius)
-	sb.content_margin_left = float(pad_x)
-	sb.content_margin_right = float(pad_x)
-	sb.content_margin_top = float(pad_y)
-	sb.content_margin_bottom = float(pad_y)
-	return sb
+## Character sprites sit inside padded 48px frames; crop to the visible pixels
+## so a zombie fills its icon slot the same way a bomb does.
+func _trimmed(tex: Texture2D) -> Texture2D:
+	if tex is AtlasTexture:
+		return tex
+	var img: Image = tex.get_image()
+	if img == null:
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	var used: Rect2i = img.get_used_rect()
+	if used.size == img.get_size() or used.size.x == 0:
+		return tex
+	var cropped := AtlasTexture.new()
+	cropped.atlas = tex
+	cropped.region = Rect2(used)
+	return cropped
 
 
-static func _make_label_settings(sz: int, col: Color) -> LabelSettings:
-	var ls := LabelSettings.new()
-	ls.font_size = sz
-	ls.font_color = col
-	ls.outline_size = 2
-	ls.outline_color = Color("#070b10")
-	return ls
+func _row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.custom_minimum_size.y = 40.0
+	return row
+
+
+func _rule() -> HSeparator:
+	return HSeparator.new()
+
+
+func _sized(c: Control, min_width: float) -> Control:
+	c.custom_minimum_size.x = min_width
+	return c

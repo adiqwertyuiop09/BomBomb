@@ -1,5 +1,8 @@
 class_name SupplyShop
 extends CanvasLayer
+## Between-stage shop. Styling comes from res://resources/ui/bombomb_theme.tres.
+## main.gd calls open_shop() / close_shop() and listens for continue_pressed.
+## Prices, caps and purchase effects are unchanged from the original shop.
 
 signal continue_pressed
 
@@ -9,32 +12,29 @@ const COST_FLAME_UP: int = 50
 const COST_SPEED_BOOTS: int = 45
 const COST_RESUPPLY: int = 35
 
-@onready var header_label: Label = $Backdrop/CenterBox/ShopPanel/Margin/MainVBox/HeaderRow/HeaderTitle
-@onready var coins_label: Label = $Backdrop/CenterBox/ShopPanel/Margin/MainVBox/HeaderRow/CoinsBadge/CoinsValue
-@onready var cards_row: HBoxContainer = $Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow
-@onready var continue_button: Button = $Backdrop/CenterBox/ShopPanel/Margin/MainVBox/ContinueButton
+const TEX_COIN: Texture2D = preload("res://assets/sprites/icon_coin.png")
 
-@onready var btn_medkit: Button = $Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardMedkit/CardMargin/CardVBox/BuyButton
-@onready var btn_bomb_up: Button = $Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardBombUp/CardMargin/CardVBox/BuyButton
-@onready var btn_flame_up: Button = $Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardFlameUp/CardMargin/CardVBox/BuyButton
-@onready var btn_speed: Button = $Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardSpeed/CardMargin/CardVBox/BuyButton
-@onready var btn_resupply: Button = $Backdrop/CenterBox/ShopPanel/Margin/MainVBox/CardsRow/CardResupply/CardMargin/CardVBox/BuyButton
+@onready var header_label: Label = $Root/Center/Window/Body/Header/HeaderText/HeaderTitle
+@onready var coins_label: Label = $Root/Center/Window/Body/Header/CoinsBadge/CoinsValue
+@onready var continue_button: Button = $Root/Center/Window/Body/Footer/ContinueButton
+
+@onready var btn_medkit: Button = $Root/Center/Window/Body/ItemMedkit/BuyButton
+@onready var btn_bomb_up: Button = $Root/Center/Window/Body/ItemBombUp/BuyButton
+@onready var btn_flame_up: Button = $Root/Center/Window/Body/ItemFlameUp/BuyButton
+@onready var btn_speed: Button = $Root/Center/Window/Body/ItemSpeed/BuyButton
+@onready var btn_resupply: Button = $Root/Center/Window/Body/ItemResupply/BuyButton
 
 
 func _ready() -> void:
 	visible = false
-	if btn_medkit != null:
-		btn_medkit.pressed.connect(_on_buy_medkit)
-	if btn_bomb_up != null:
-		btn_bomb_up.pressed.connect(_on_buy_bomb_up)
-	if btn_flame_up != null:
-		btn_flame_up.pressed.connect(_on_buy_flame_up)
-	if btn_speed != null:
-		btn_speed.pressed.connect(_on_buy_speed)
-	if btn_resupply != null:
-		btn_resupply.pressed.connect(_on_buy_resupply)
-	if continue_button != null:
-		continue_button.pressed.connect(_on_continue_pressed)
+	btn_medkit.pressed.connect(_on_buy_medkit)
+	btn_bomb_up.pressed.connect(_on_buy_bomb_up)
+	btn_flame_up.pressed.connect(_on_buy_flame_up)
+	btn_speed.pressed.connect(_on_buy_speed)
+	btn_resupply.pressed.connect(_on_buy_resupply)
+	continue_button.pressed.connect(_on_continue_pressed)
+	MenuFocus.follow_mouse(_focus_order())
+	MenuFocus.chain(_focus_order())
 
 	GameState.coins_changed.connect(_on_state_changed_int)
 	GameState.hp_changed.connect(_on_state_changed_hp)
@@ -44,12 +44,11 @@ func _ready() -> void:
 
 
 func open_shop(cleared_stage: int) -> void:
-	if header_label != null:
-		header_label.text = "SUPPLY SHOP — STAGE %d CLEARED" % cleared_stage
+	header_label.text = "STAGE %d CLEARED" % cleared_stage
 	refresh_shop_ui()
 	visible = true
-	if continue_button != null:
-		continue_button.grab_focus()
+	# NEXT STAGE first, so mashing ENTER after a stage never spends coins.
+	continue_button.grab_focus()
 
 
 func close_shop() -> void:
@@ -57,35 +56,42 @@ func close_shop() -> void:
 
 
 func refresh_shop_ui() -> void:
-	if coins_label != null:
-		coins_label.text = str(GameState.coins)
+	coins_label.text = str(GameState.coins)
 
-	if btn_medkit != null:
-		var hp_full: bool = GameState.hp >= GameState.max_hp
-		btn_medkit.text = "FULL HP" if hp_full else "%d Coins" % COST_MEDKIT
-		btn_medkit.disabled = hp_full or GameState.coins < COST_MEDKIT
+	var hp_full: bool = GameState.hp >= GameState.max_hp
+	_set_price(btn_medkit, COST_MEDKIT, "FULL" if hp_full else "")
 
-	if btn_bomb_up != null:
-		var bombs_capped: bool = GameState.max_bombs >= GameState.MAX_BOMBS_CAP
-		btn_bomb_up.text = "MAXED (%d)" % GameState.MAX_BOMBS_CAP if bombs_capped else "%d Coins" % COST_BOMB_UP
-		btn_bomb_up.disabled = bombs_capped or GameState.coins < COST_BOMB_UP
+	var bombs_capped: bool = GameState.max_bombs >= GameState.MAX_BOMBS_CAP
+	_set_price(btn_bomb_up, COST_BOMB_UP, "MAXED" if bombs_capped else "")
 
-	if btn_flame_up != null:
-		var range_capped: bool = GameState.blast_range >= GameState.MAX_BLAST_RANGE_CAP
-		btn_flame_up.text = "MAXED (%d)" % GameState.MAX_BLAST_RANGE_CAP if range_capped else "%d Coins" % COST_FLAME_UP
-		btn_flame_up.disabled = range_capped or GameState.coins < COST_FLAME_UP
+	var range_capped: bool = GameState.blast_range >= GameState.MAX_BLAST_RANGE_CAP
+	_set_price(btn_flame_up, COST_FLAME_UP, "MAXED" if range_capped else "")
 
-	if btn_speed != null:
-		var speed_capped: bool = GameState.move_speed >= GameState.MAX_MOVE_SPEED_CAP - 0.01
-		btn_speed.text = "MAXED" if speed_capped else "%d Coins" % COST_SPEED_BOOTS
-		btn_speed.disabled = speed_capped or GameState.coins < COST_SPEED_BOOTS
+	var speed_capped: bool = GameState.move_speed >= GameState.MAX_MOVE_SPEED_CAP - 0.01
+	_set_price(btn_speed, COST_SPEED_BOOTS, "MAXED" if speed_capped else "")
 
-	if btn_resupply != null:
-		var has_special_unlocked: bool = GameState.unlocked_bomb_slots.size() > 1
-		var ult_full: bool = GameState.ultimate_charge >= 100.0 - 0.01
-		var nothing_needed: bool = (not has_special_unlocked) and ult_full
-		btn_resupply.text = "FULL" if nothing_needed else "%d Coins" % COST_RESUPPLY
-		btn_resupply.disabled = nothing_needed or GameState.coins < COST_RESUPPLY
+	var has_special_unlocked: bool = GameState.unlocked_bomb_slots.size() > 1
+	var ult_full: bool = GameState.ultimate_charge >= 100.0 - 0.01
+	var nothing_needed: bool = (not has_special_unlocked) and ult_full
+	_set_price(btn_resupply, COST_RESUPPLY, "FULL" if nothing_needed else "")
+
+
+## A price button shows the coin sprite and the cost. If the item can't be
+## bought any more it shows the reason instead (FULL / MAXED) with no coin.
+## Too expensive keeps the price visible but disabled (dimmed by the theme).
+func _set_price(btn: Button, cost: int, blocked_text: String) -> void:
+	if blocked_text.is_empty():
+		btn.text = str(cost)
+		btn.icon = TEX_COIN
+		btn.disabled = GameState.coins < cost
+	else:
+		btn.text = blocked_text
+		btn.icon = null
+		btn.disabled = true
+
+
+func _focus_order() -> Array:
+	return [btn_medkit, btn_bomb_up, btn_flame_up, btn_speed, btn_resupply, continue_button]
 
 
 func _on_buy_medkit() -> void:
