@@ -11,6 +11,8 @@ const BOMB_NAMES: Array[String] = [
 	"Napalm",
 	"Remote C4",
 ]
+const TOAST_TARGET_Y: float = 68.0
+const TOAST_START_Y: float = 54.0
 
 @export var initial_stage_seconds: int = 150
 @export var countdown_enabled: bool = true
@@ -28,10 +30,21 @@ var _slot_icons: Array[TextureRect] = []
 var _active_style: StyleBoxFlat
 var _inactive_style: StyleBoxFlat
 var _locked_style: StyleBoxFlat
+var _slot_next_unlock_style: StyleBoxFlat
 var _ult_idle_style: StyleBoxFlat
 var _ult_ready_style: StyleBoxFlat
 
+var _xp_hint_label: Label = null
+var _unlock_toast: PanelContainer = null
+var _toast_icon: TextureRect = null
+var _toast_title: Label = null
+var _toast_subtitle: Label = null
+var _toast_tween: Tween = null
+var _slot_pulse_tweens: Dictionary = {}
+
+@onready var overlay: Control = $Overlay
 @onready var hearts_row: HBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/HeartsRow
+@onready var level_box: VBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/LevelBox
 @onready var level_label: Label = $Overlay/TopBar/TopRow/LeftGroup/LevelBox/LevelLabel
 @onready var xp_bar: ProgressBar = $Overlay/TopBar/TopRow/LeftGroup/LevelBox/XPBar
 @onready var bomb_stats_label: Label = $Overlay/TopBar/TopRow/LeftGroup/BombStatsLabel
@@ -79,6 +92,8 @@ func hide_boss_bar() -> void:
 func _ready() -> void:
 	_build_slot_styles()
 	_cache_slot_nodes()
+	_build_xp_hint_label()
+	_build_unlock_toast()
 
 	if ult_key_label != null:
 		ult_key_label.add_theme_font_size_override("font_size", 11)
@@ -125,9 +140,11 @@ func _process(delta: float) -> void:
 
 
 func sync_from_game_state() -> void:
+	_clear_unlock_feedback()
 	set_stage(GameState.current_stage)
 	set_hp(GameState.hp)
 	set_level_and_xp(GameState.level, GameState.get_xp_percent())
+	update_xp(GameState.xp, GameState.xp_to_next_level)
 	update_coins(GameState.coins)
 	update_bomb_stats(GameState.max_bombs, GameState.blast_range)
 	update_ultimate_charge(GameState.ultimate_charge)
@@ -196,6 +213,18 @@ func set_level_and_xp(level: int, xp_percent: float) -> void:
 		xp_bar.value = clampf(xp_percent, 0.0, 100.0)
 
 
+func update_xp(xp: int, xp_to_next: int) -> void:
+	if _xp_hint_label == null:
+		return
+	var safe_xp: int = maxi(0, xp)
+	var safe_next: int = maxi(1, xp_to_next)
+	var next_slot: int = _get_next_locked_slot()
+	if next_slot >= 2 and next_slot <= BOMB_NAMES.size():
+		_xp_hint_label.text = "%d/%d XP → [%d] %s" % [safe_xp, safe_next, next_slot, BOMB_NAMES[next_slot - 1]]
+	else:
+		_xp_hint_label.text = "%d/%d XP" % [safe_xp, safe_next]
+
+
 func set_stage(stage_num: int) -> void:
 	if stage_label != null:
 		stage_label.text = "STAGE %d" % stage_num
@@ -240,20 +269,29 @@ func _on_game_state_hp_changed(new_hp: int, _max_hp: int) -> void:
 	set_hp(new_hp)
 
 
-func _on_game_state_xp_changed(level: int, _xp: int, _xp_to_next: int) -> void:
+func _on_game_state_xp_changed(level: int, xp: int, xp_to_next: int) -> void:
 	set_level_and_xp(level, GameState.get_xp_percent())
+	update_xp(xp, xp_to_next)
 
 
 func _on_game_state_leveled_up(new_level: int) -> void:
 	set_level_and_xp(new_level, GameState.get_xp_percent())
+	update_xp(GameState.xp, GameState.xp_to_next_level)
 	_refresh_slot_highlights()
 	if level_label != null:
 		var tw: Tween = create_tween()
 		tw.tween_property(level_label, "modulate", Color(1.5, 1.4, 0.7, 1.0), 0.12)
 		tw.tween_property(level_label, "modulate", Color.WHITE, 0.35)
+	if GameState.LEVEL_UNLOCK_TABLE.has(new_level):
+		var info: Dictionary = GameState.LEVEL_UNLOCK_TABLE[new_level]
+		var unlocked_slot: int = int(info.get("slot", -1))
+		var starter_ammo: int = int(info.get("ammo", 0))
+		_show_unlock_toast(unlocked_slot, starter_ammo)
+		_pulse_unlocked_slot(unlocked_slot)
 
 
 func _on_unlocked_slots_changed(_slots: Array[int]) -> void:
+	update_xp(GameState.xp, GameState.xp_to_next_level)
 	_refresh_slot_highlights()
 
 
@@ -304,6 +342,16 @@ func _build_slot_styles() -> void:
 	_locked_style.content_margin_top = 4.0
 	_locked_style.content_margin_bottom = 4.0
 
+	_slot_next_unlock_style = StyleBoxFlat.new()
+	_slot_next_unlock_style.bg_color = Color("#131c28")
+	_slot_next_unlock_style.border_color = Color("#2d6b78")
+	_slot_next_unlock_style.set_border_width_all(1)
+	_slot_next_unlock_style.set_corner_radius_all(5)
+	_slot_next_unlock_style.content_margin_left = 8.0
+	_slot_next_unlock_style.content_margin_right = 8.0
+	_slot_next_unlock_style.content_margin_top = 4.0
+	_slot_next_unlock_style.content_margin_bottom = 4.0
+
 	_ult_idle_style = StyleBoxFlat.new()
 	_ult_idle_style.bg_color = Color("#192230")
 	_ult_idle_style.border_color = Color("#3d4f68")
@@ -351,16 +399,207 @@ func _cache_slot_nodes() -> void:
 		_slot_name_labels.append(name_lbl)
 
 
+func _build_xp_hint_label() -> void:
+	if level_box == null:
+		return
+	level_box.add_theme_constant_override("separation", 1)
+	_xp_hint_label = Label.new()
+	_xp_hint_label.name = "XPHintLabel"
+	_xp_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var settings := LabelSettings.new()
+	settings.font_size = 10
+	settings.font_color = Color("#93a4bc")
+	settings.outline_size = 1
+	settings.outline_color = Color("#0b0f14")
+	_xp_hint_label.label_settings = settings
+
+	level_box.add_child(_xp_hint_label)
+
+
+func _build_unlock_toast() -> void:
+	if overlay == null:
+		return
+	_unlock_toast = PanelContainer.new()
+	_unlock_toast.name = "UnlockToast"
+	_unlock_toast.visible = false
+	_unlock_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_unlock_toast.anchor_left = 0.5
+	_unlock_toast.anchor_right = 0.5
+	_unlock_toast.anchor_top = 0.0
+	_unlock_toast.anchor_bottom = 0.0
+	_unlock_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_unlock_toast.grow_vertical = Control.GROW_DIRECTION_END
+	_unlock_toast.offset_left = 0.0
+	_unlock_toast.offset_right = 0.0
+	_unlock_toast.offset_top = TOAST_TARGET_Y
+	_unlock_toast.offset_bottom = TOAST_TARGET_Y
+
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color("#141b24")
+	panel_style.border_color = Color("#f5bd33")
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(6)
+	panel_style.content_margin_left = 14.0
+	panel_style.content_margin_top = 8.0
+	panel_style.content_margin_right = 14.0
+	panel_style.content_margin_bottom = 8.0
+	_unlock_toast.add_theme_stylebox_override("panel", panel_style)
+
+	var hbox := HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	hbox.add_theme_constant_override("separation", 10)
+	_unlock_toast.add_child(hbox)
+
+	_toast_icon = TextureRect.new()
+	_toast_icon.custom_minimum_size = Vector2(28, 28)
+	_toast_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_toast_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_toast_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_toast_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_child(_toast_icon)
+
+	var text_col := VBoxContainer.new()
+	text_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text_col.add_theme_constant_override("separation", 1)
+	hbox.add_child(text_col)
+
+	_toast_title = Label.new()
+	_toast_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title_settings := LabelSettings.new()
+	title_settings.font_size = 14
+	title_settings.font_color = Color("#ffd15c")
+	title_settings.outline_size = 2
+	title_settings.outline_color = Color("#0b0f14")
+	_toast_title.label_settings = title_settings
+	text_col.add_child(_toast_title)
+
+	_toast_subtitle = Label.new()
+	_toast_subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sub_settings := LabelSettings.new()
+	sub_settings.font_size = 11
+	sub_settings.font_color = Color("#e2e8f0")
+	sub_settings.outline_size = 1
+	sub_settings.outline_color = Color("#0b0f14")
+	_toast_subtitle.label_settings = sub_settings
+	text_col.add_child(_toast_subtitle)
+
+	overlay.add_child(_unlock_toast)
+
+
+func _show_unlock_toast(slot_num: int, starter_ammo: int) -> void:
+	if _unlock_toast == null or slot_num < 2 or slot_num > BOMB_NAMES.size():
+		return
+	var slot_idx: int = slot_num - 1
+	if _toast_icon != null and slot_idx < _slot_icons.size() and _slot_icons[slot_idx] != null:
+		_toast_icon.texture = _slot_icons[slot_idx].texture
+
+	var upper_name: String = BOMB_NAMES[slot_idx].to_upper()
+	if _toast_title != null:
+		if slot_num == GameState.BombType.REMOTE_C4:
+			_toast_title.text = "UNLOCKED [%d] %s!" % [slot_num, upper_name]
+		else:
+			_toast_title.text = "UNLOCKED [%d] %s BOMB!" % [slot_num, upper_name]
+	if _toast_subtitle != null:
+		_toast_subtitle.text = "+%d AMMO • PRESS [%d] TO EQUIP" % [starter_ammo, slot_num]
+
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+
+	_unlock_toast.offset_left = 0.0
+	_unlock_toast.offset_right = 0.0
+	_unlock_toast.offset_top = TOAST_START_Y
+	_unlock_toast.offset_bottom = TOAST_START_Y
+	_unlock_toast.modulate.a = 0.0
+	_unlock_toast.visible = true
+
+	var tw: Tween = create_tween()
+	tw.tween_property(_unlock_toast, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_unlock_toast, "offset_top", TOAST_TARGET_Y, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_unlock_toast, "offset_bottom", TOAST_TARGET_Y, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.6)
+	tw.tween_property(_unlock_toast, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(_unlock_toast.hide)
+	_toast_tween = tw
+
+
+func _pulse_unlocked_slot(slot_num: int) -> void:
+	var slot_idx: int = slot_num - 1
+	if slot_idx < 0 or slot_idx >= _slot_panels.size():
+		return
+	var panel: PanelContainer = _slot_panels[slot_idx]
+	if panel == null:
+		return
+
+	var prev: Variant = _slot_pulse_tweens.get(slot_idx, null)
+	if prev is Tween and (prev as Tween).is_valid():
+		(prev as Tween).kill()
+
+	panel.pivot_offset = panel.size * 0.5
+	panel.scale = Vector2.ONE
+	panel.modulate = Color.WHITE
+
+	var tw: Tween = create_tween()
+	tw.tween_property(panel, "scale", Vector2(1.12, 1.12), 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(panel, "modulate", Color(1.45, 1.32, 0.75, 1.0), 0.16)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(panel, "modulate", Color.WHITE, 1.04).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_slot_pulse_tweens[slot_idx] = tw
+
+
+func _clear_unlock_feedback() -> void:
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+	_toast_tween = null
+	if _unlock_toast != null:
+		_unlock_toast.visible = false
+		_unlock_toast.modulate.a = 0.0
+
+	for tw in _slot_pulse_tweens.values():
+		if tw is Tween and (tw as Tween).is_valid():
+			(tw as Tween).kill()
+	_slot_pulse_tweens.clear()
+	for panel in _slot_panels:
+		if panel != null:
+			panel.scale = Vector2.ONE
+			panel.modulate = Color.WHITE
+
+
+func _get_unlock_level_for_slot(slot_num: int) -> int:
+	for lvl in GameState.LEVEL_UNLOCK_TABLE.keys():
+		var info: Dictionary = GameState.LEVEL_UNLOCK_TABLE[lvl]
+		if int(info.get("slot", -1)) == slot_num:
+			return int(lvl)
+	return slot_num
+
+
+func _get_next_locked_slot() -> int:
+	var best_slot: int = -1
+	var best_level: int = 999999
+	for lvl in GameState.LEVEL_UNLOCK_TABLE.keys():
+		var info: Dictionary = GameState.LEVEL_UNLOCK_TABLE[lvl]
+		var slot_num: int = int(info.get("slot", -1))
+		if slot_num >= 2 and slot_num <= BOMB_NAMES.size() and not GameState.is_bomb_slot_unlocked(slot_num):
+			if int(lvl) < best_level:
+				best_level = int(lvl)
+				best_slot = slot_num
+	return best_slot
+
+
 func _refresh_slot_highlights() -> void:
+	var next_locked_slot: int = _get_next_locked_slot()
 	for i in range(_slot_panels.size()):
 		var slot_num: int = i + 1
 		var is_unlocked: bool = GameState.is_bomb_slot_unlocked(slot_num)
+		var is_next_unlock: bool = (not is_unlocked and slot_num == next_locked_slot)
 		var ammo: int = GameState.get_bomb_ammo(slot_num)
 		var is_selected: bool = (i == active_slot and is_unlocked)
 		var panel: PanelContainer = _slot_panels[i]
 
 		if not is_unlocked:
-			panel.add_theme_stylebox_override("panel", _locked_style)
+			panel.add_theme_stylebox_override("panel", _slot_next_unlock_style if is_next_unlock else _locked_style)
 		elif is_selected:
 			panel.add_theme_stylebox_override("panel", _active_style)
 		else:
@@ -370,11 +609,13 @@ func _refresh_slot_highlights() -> void:
 			if slot_num == 1:
 				_slot_key_labels[i].text = "[1] ∞"
 			elif not is_unlocked:
-				_slot_key_labels[i].text = "[%d] LOCK" % slot_num
+				_slot_key_labels[i].text = "[%d] LVL %d" % [slot_num, _get_unlock_level_for_slot(slot_num)]
 			else:
 				_slot_key_labels[i].text = "[%d] x%d" % [slot_num, ammo]
 
-			if not is_unlocked:
+			if is_next_unlock:
+				_slot_key_labels[i].add_theme_color_override("font_color", Color("#7ef0ff"))
+			elif not is_unlocked:
 				_slot_key_labels[i].add_theme_color_override("font_color", Color("#475569"))
 			elif slot_num > 1 and ammo <= 0:
 				_slot_key_labels[i].add_theme_color_override("font_color", Color("#d96666"))
@@ -384,7 +625,9 @@ func _refresh_slot_highlights() -> void:
 				_slot_key_labels[i].add_theme_color_override("font_color", Color("#7f93ad"))
 
 		if _slot_name_labels[i] != null:
-			if not is_unlocked:
+			if is_next_unlock:
+				_slot_name_labels[i].add_theme_color_override("font_color", Color("#93a4bc"))
+			elif not is_unlocked:
 				_slot_name_labels[i].add_theme_color_override("font_color", Color("#475569"))
 			elif slot_num > 1 and ammo <= 0:
 				_slot_name_labels[i].add_theme_color_override("font_color", Color("#64748b"))
@@ -394,7 +637,9 @@ func _refresh_slot_highlights() -> void:
 				_slot_name_labels[i].add_theme_color_override("font_color", Color("#93a4bc"))
 
 		if _slot_icons[i] != null:
-			if not is_unlocked:
+			if is_next_unlock:
+				_slot_icons[i].modulate = Color(0.55, 0.62, 0.72, 0.75)
+			elif not is_unlocked:
 				_slot_icons[i].modulate = Color(0.32, 0.35, 0.42, 0.45)
 			elif slot_num > 1 and ammo <= 0:
 				_slot_icons[i].modulate = Color(0.5, 0.52, 0.58, 0.65)

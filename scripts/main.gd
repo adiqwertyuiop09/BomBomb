@@ -465,6 +465,11 @@ func _on_exit_portal_entered() -> void:
 	if _is_game_over or _is_transitioning or _is_shop_open or zombies_remaining > 0:
 		return
 	_is_transitioning = true
+	if player != null:
+		player.is_input_locked = true
+		player.velocity = Vector2.ZERO
+	if hud != null:
+		hud.set_timer_active(false)
 
 	var cleared_stage: int = GameState.current_stage
 	GameState.record_stage_cleared(cleared_stage)
@@ -623,8 +628,17 @@ func _clear_dynamic_entities() -> void:
 		for child in entities_root.get_children():
 			if child is Bomb:
 				(child as Bomb)._has_exploded = true
+			child.set_process(false)
+			child.set_physics_process(false)
+			entities_root.remove_child(child)
 			child.queue_free()
 	if arena != null:
+		if arena.pickups_container != null:
+			for pickup in arena.pickups_container.get_children():
+				pickup.set_process(false)
+				pickup.set_physics_process(false)
+				arena.pickups_container.remove_child(pickup)
+				pickup.queue_free()
 		arena.clear_pickups()
 
 
@@ -647,9 +661,11 @@ func _on_stage_timer_expired() -> void:
 
 
 func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, coins_earned: int) -> void:
-	if _is_game_over:
+	if _is_game_over or (not is_victory and _is_transitioning):
 		return
 	_is_game_over = true
+	if not is_victory:
+		GameState.reset_powerups(true)
 	position = Vector2.ZERO
 	_shake_timer = 0.0
 	_set_camera_shake_offset(Vector2.ZERO)

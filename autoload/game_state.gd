@@ -118,6 +118,22 @@ func _ready() -> void:
 	_load_meta_only()
 
 
+func reset_powerups(persist_to_checkpoint: bool = false) -> void:
+	self.max_bombs = DEFAULT_MAX_BOMBS
+	self.blast_range = DEFAULT_BLAST_RANGE
+	self.move_speed = DEFAULT_MOVE_SPEED
+	bomb_stats_changed.emit(max_bombs, blast_range)
+	move_speed_changed.emit(move_speed)
+
+	if persist_to_checkpoint and has_saved_run():
+		var cfg := ConfigFile.new()
+		if cfg.load(SAVE_PATH) == OK and cfg.has_section("checkpoint"):
+			cfg.set_value("checkpoint", "max_bombs", DEFAULT_MAX_BOMBS)
+			cfg.set_value("checkpoint", "blast_range", DEFAULT_BLAST_RANGE)
+			cfg.set_value("checkpoint", "move_speed", DEFAULT_MOVE_SPEED)
+			cfg.save(SAVE_PATH)
+
+
 func reset_run() -> void:
 	max_hp = DEFAULT_MAX_HP
 	current_stage = 1
@@ -128,9 +144,7 @@ func reset_run() -> void:
 	level = 1
 	xp = 0
 	xp_to_next_level = BASE_XP_TO_NEXT
-	max_bombs = DEFAULT_MAX_BOMBS
-	blast_range = DEFAULT_BLAST_RANGE
-	move_speed = DEFAULT_MOVE_SPEED
+	reset_powerups(false)
 	unlocked_bomb_slots = [1]
 	special_ammo = {2: 0, 3: 0, 4: 0, 5: 0}
 	ultimate_charge = 0.0
