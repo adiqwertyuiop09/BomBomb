@@ -13,7 +13,7 @@ config_version=5
 config/name="BomBomb"
 run/main_scene="res://scenes/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
-config/icon="res://icon.svg"
+config/icon="uid://di2hrh8w0k7uw"
 
 [autoload]
 
@@ -25,7 +25,6 @@ _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 [display]
 
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
 
 [editor_plugins]
 
