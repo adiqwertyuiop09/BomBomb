@@ -58,6 +58,7 @@ func _ready() -> void:
 		player.bomb_place_requested.connect(_on_player_bomb_place_requested)
 		player.remote_trigger_requested.connect(_on_player_remote_trigger_requested)
 		player.ultimate_requested.connect(_on_player_ultimate_requested)
+		player.hp_changed.connect(_on_player_hp_changed)
 		player.player_died.connect(_on_player_died)
 
 	if player != null and hud != null:
@@ -466,6 +467,7 @@ func _on_volatile_detonated(cell: Vector2i) -> void:
 	var container: Node = entities_root if entities_root != null else self
 	container.add_child(explosion)
 	explosion.execute_blast(cell, 1, arena, _planted_bombs, GameState.BombType.CLASSIC, container)
+	_trigger_screen_shake(3.2, 0.16)
 
 
 func _prune_summoned_minions() -> void:
@@ -611,21 +613,31 @@ func _on_bomb_detonated(bomb: Bomb, cell: Vector2i, _world_pos: Vector2, range_t
 	var container: Node = entities_root if entities_root != null else self
 	container.add_child(explosion)
 	explosion.execute_blast(cell, range_tiles, arena, _planted_bombs, bomb_type_id, container)
+	if not _is_game_over:
+		_trigger_screen_shake(2.2, 0.12)
 
 
 func _trigger_screen_shake(strength: float, duration_sec: float) -> void:
 	if not SettingsManager.screen_shake_enabled:
 		_shake_timer = 0.0
+		_shake_strength = 0.0
 		_set_camera_shake_offset(Vector2.ZERO)
 		return
-	_shake_strength = strength
-	_shake_duration = duration_sec
-	_shake_timer = duration_sec
+	if _shake_timer > 0.0:
+		var current_strength: float = _shake_strength * (_shake_timer / maxf(0.01, _shake_duration))
+		_shake_strength = maxf(current_strength, strength)
+		_shake_timer = maxf(_shake_timer, duration_sec)
+		_shake_duration = maxf(0.01, _shake_timer)
+	else:
+		_shake_strength = strength
+		_shake_duration = maxf(0.01, duration_sec)
+		_shake_timer = duration_sec
 
 
 func _on_screen_shake_toggled(enabled: bool) -> void:
 	if not enabled:
 		_shake_timer = 0.0
+		_shake_strength = 0.0
 		_set_camera_shake_offset(Vector2.ZERO)
 
 
@@ -665,6 +677,12 @@ func _prune_invalid_bombs() -> void:
 			stale_cells.append(key as Vector2i)
 	for cell in stale_cells:
 		_planted_bombs.erase(cell)
+
+
+func _on_player_hp_changed(_new_hp: int) -> void:
+	if _is_game_over or _is_transitioning or _is_shop_open:
+		return
+	_trigger_screen_shake(4.0, 0.18)
 
 
 func _on_player_died() -> void:

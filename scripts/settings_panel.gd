@@ -44,23 +44,38 @@ func _ready() -> void:
 	# snapping); keep the toggle honest whenever the window size changes.
 	get_tree().root.size_changed.connect(_on_window_size_changed)
 
-	sync_from_settings()
+	sync_from_settings(false)
 
 
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if event.is_action_pressed("move_up", true):
+		_move_focus(-1)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("move_down", true):
+		_move_focus(1)
+		get_viewport().set_input_as_handled()
+		return
+
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	var is_left: bool = event.is_action_pressed("ui_left", true) or event.is_action_pressed("move_left", true)
+	var is_right: bool = event.is_action_pressed("ui_right", true) or event.is_action_pressed("move_right", true)
+	if not is_left and not is_right:
+		return
+
 	# Keyboard/d-pad nudges a focused slider in 5% steps (arrows, A/D);
 	# the slider itself keeps 1% steps so mouse dragging stays precise.
-	var focused: Control = get_viewport().gui_get_focus_owner()
-	if not (focused is HSlider and _sliders().has(focused)):
-		return
-	var slider: HSlider = focused
-	if event.is_action_pressed("ui_left", true) or event.is_action_pressed("move_left", true):
-		slider.value = snappedf(slider.value - KEY_STEP, KEY_STEP)
+	if focused is HSlider and _sliders().has(focused):
+		var slider: HSlider = focused
+		var delta_step: float = -KEY_STEP if is_left else KEY_STEP
+		slider.value = snappedf(slider.value + delta_step, KEY_STEP)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_right", true) or event.is_action_pressed("move_right", true):
-		slider.value = snappedf(slider.value + KEY_STEP, KEY_STEP)
+	elif focused is CheckButton and _toggles().has(focused):
+		if not event.is_echo():
+			var toggle: CheckButton = focused
+			toggle.button_pressed = not toggle.button_pressed
 		get_viewport().set_input_as_handled()
 
 
@@ -73,7 +88,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func open_panel() -> void:
-	sync_from_settings()
+	sync_from_settings(true)
 	visible = true
 	master_slider.grab_focus()
 
@@ -85,8 +100,7 @@ func close_panel() -> void:
 	closed.emit()
 
 
-func sync_from_settings() -> void:
-	_sync_fullscreen_with_window()
+func sync_from_settings(sync_fullscreen_from_window: bool = false) -> void:
 	_syncing_ui = true
 	master_slider.value = SettingsManager.master_volume
 	master_value.text = _percent(SettingsManager.master_volume)
@@ -94,36 +108,47 @@ func sync_from_settings() -> void:
 	bgm_value.text = _percent(SettingsManager.bgm_volume)
 	sfx_slider.value = SettingsManager.sfx_volume
 	sfx_value.text = _percent(SettingsManager.sfx_volume)
-	fullscreen_toggle.button_pressed = SettingsManager.fullscreen
+	fullscreen_toggle.button_pressed = _get_live_fullscreen_state() if sync_fullscreen_from_window else SettingsManager.fullscreen
 	shake_toggle.button_pressed = SettingsManager.screen_shake_enabled
 	_syncing_ui = false
 
 
-## If the window is (or isn't) fullscreen for a reason other than this menu,
-## treat the real window as the truth: update the saved setting to match.
-func _sync_fullscreen_with_window() -> void:
+func _get_live_fullscreen_state() -> bool:
 	if DisplayServer.get_name() == "headless":
-		return
+		return SettingsManager.fullscreen
 	var mode: DisplayServer.WindowMode = DisplayServer.window_get_mode()
 	if mode == DisplayServer.WINDOW_MODE_MINIMIZED:
-		return
-	var actual_fs: bool = (mode == DisplayServer.WINDOW_MODE_FULLSCREEN
-		or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
-	if actual_fs != SettingsManager.fullscreen:
-		SettingsManager.set_fullscreen(actual_fs)
+		return SettingsManager.fullscreen
+	return (
+		mode == DisplayServer.WINDOW_MODE_FULLSCREEN
+		or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	)
 
 
 func _on_window_size_changed() -> void:
 	if not visible:
 		return
-	_sync_fullscreen_with_window()
 	_syncing_ui = true
-	fullscreen_toggle.button_pressed = SettingsManager.fullscreen
+	fullscreen_toggle.button_pressed = _get_live_fullscreen_state()
 	_syncing_ui = false
+
+
+func _move_focus(step: int) -> void:
+	var order: Array = _focus_order()
+	if order.is_empty():
+		return
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	var idx: int = order.find(focused)
+	var next_idx: int = 0 if idx == -1 else posmod(idx + step, order.size())
+	(order[next_idx] as Control).grab_focus()
 
 
 func _sliders() -> Array:
 	return [master_slider, bgm_slider, sfx_slider]
+
+
+func _toggles() -> Array:
+	return [fullscreen_toggle, shake_toggle]
 
 
 func _focus_order() -> Array:

@@ -4,8 +4,12 @@ signal settings_changed
 signal screen_shake_toggled(enabled: bool)
 
 const SETTINGS_PATH: String = "user://settings.cfg"
+const DEFAULT_WINDOW_SIZE := Vector2i(1152, 648)
 
 var _is_loading: bool = false
+var _has_saved_window_rect: bool = false
+var _saved_window_size: Vector2i = DEFAULT_WINDOW_SIZE
+var _saved_window_pos: Vector2i = Vector2i.ZERO
 
 var master_volume: float = 0.85:
 	set(value):
@@ -42,11 +46,10 @@ var sfx_volume: float = 0.85:
 
 var fullscreen: bool = false:
 	set(value):
-		if fullscreen == value and not _is_loading:
-			return
+		var changed: bool = (fullscreen != value)
 		fullscreen = value
 		_apply_window_mode(fullscreen)
-		if not _is_loading:
+		if changed and not _is_loading:
 			save_settings()
 			settings_changed.emit()
 
@@ -102,8 +105,8 @@ func load_settings() -> void:
 		sfx_volume = 0.85
 		fullscreen = false
 		screen_shake_enabled = true
-	_is_loading = false
 	apply_all()
+	_is_loading = false
 	save_settings()
 
 
@@ -157,6 +160,33 @@ func _apply_window_mode(use_fullscreen: bool) -> void:
 		or current_mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 	)
 	if use_fullscreen and not is_currently_fs:
+		if not _is_loading and current_mode == DisplayServer.WINDOW_MODE_WINDOWED:
+			var win_size: Vector2i = DisplayServer.window_get_size()
+			if win_size.x > 0 and win_size.y > 0:
+				_saved_window_size = win_size
+				_saved_window_pos = DisplayServer.window_get_position()
+				_has_saved_window_rect = true
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif not use_fullscreen and is_currently_fs:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		if _has_saved_window_rect:
+			DisplayServer.window_set_size(_saved_window_size)
+			DisplayServer.window_set_position(_saved_window_pos)
+		else:
+			_restore_centered_default_window()
+
+
+func _restore_centered_default_window() -> void:
+	var screen_idx: int = DisplayServer.window_get_current_screen()
+	var usable_rect: Rect2i = DisplayServer.screen_get_usable_rect(screen_idx)
+	var target_size: Vector2i = DEFAULT_WINDOW_SIZE
+	if usable_rect.size.x > 0 and usable_rect.size.y > 0:
+		target_size = Vector2i(
+			mini(DEFAULT_WINDOW_SIZE.x, usable_rect.size.x),
+			mini(DEFAULT_WINDOW_SIZE.y, usable_rect.size.y)
+		)
+		var centered_pos: Vector2i = usable_rect.position + (usable_rect.size - target_size) / 2
+		DisplayServer.window_set_size(target_size)
+		DisplayServer.window_set_position(centered_pos)
+	else:
+		DisplayServer.window_set_size(target_size)
