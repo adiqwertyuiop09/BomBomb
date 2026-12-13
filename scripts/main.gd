@@ -496,8 +496,7 @@ func _on_exit_portal_entered() -> void:
 		return
 
 	var next_stage: int = cleared_stage + 1
-	GameState.current_stage = next_stage
-	GameState.save_run()
+	GameState.save_run(next_stage)
 
 	if cleared_stage in SHOP_AFTER_STAGES and supply_shop != null:
 		_pending_next_stage = next_stage
@@ -520,6 +519,8 @@ func _open_supply_shop_deferred(cleared_stage: int) -> void:
 
 
 func _on_supply_shop_continue() -> void:
+	if not _is_shop_open:
+		return
 	_is_shop_open = false
 	GameState.current_stage = _pending_next_stage
 	GameState.save_run()

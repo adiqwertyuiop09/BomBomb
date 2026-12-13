@@ -11,8 +11,13 @@ const COST_BOMB_UP: int = 50
 const COST_FLAME_UP: int = 50
 const COST_SPEED_BOOTS: int = 45
 const COST_RESUPPLY: int = 35
+const OPEN_INPUT_COOLDOWN_MS: int = 350
 
 const TEX_COIN: Texture2D = preload("res://assets/sprites/icon_coin.png")
+
+var _opened_at_ms: int = 0
+var _is_closing: bool = false
+var _next_checkpoint_stage: int = 1
 
 @onready var header_label: Label = $Root/Center/Window/Body/Header/HeaderText/HeaderTitle
 @onready var coins_label: Label = $Root/Center/Window/Body/Header/CoinsBadge/CoinsValue
@@ -43,7 +48,17 @@ func _ready() -> void:
 	GameState.ultimate_charge_changed.connect(_on_state_changed_float)
 
 
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if _is_in_open_cooldown() and event.is_action_pressed("ui_accept", true):
+		get_viewport().set_input_as_handled()
+
+
 func open_shop(cleared_stage: int) -> void:
+	_is_closing = false
+	_opened_at_ms = Time.get_ticks_msec()
+	_next_checkpoint_stage = mini(cleared_stage + 1, GameState.MAX_STAGE)
 	header_label.text = "STAGE %d CLEARED" % cleared_stage
 	refresh_shop_ui()
 	visible = true
@@ -52,7 +67,12 @@ func open_shop(cleared_stage: int) -> void:
 
 
 func close_shop() -> void:
+	_is_closing = false
 	visible = false
+
+
+func _is_in_open_cooldown() -> bool:
+	return Time.get_ticks_msec() - _opened_at_ms < OPEN_INPUT_COOLDOWN_MS
 
 
 func refresh_shop_ui() -> void:
@@ -95,52 +115,69 @@ func _focus_order() -> Array:
 
 
 func _on_buy_medkit() -> void:
+	if not visible or _is_closing or _is_in_open_cooldown():
+		return
 	if GameState.hp >= GameState.max_hp:
 		return
 	if GameState.spend_coins(COST_MEDKIT):
 		SfxManager.play("shop_buy")
 		GameState.hp = mini(GameState.max_hp, GameState.hp + 1)
+		GameState.save_run(_next_checkpoint_stage)
 		refresh_shop_ui()
 
 
 func _on_buy_bomb_up() -> void:
+	if not visible or _is_closing or _is_in_open_cooldown():
+		return
 	if GameState.max_bombs >= GameState.MAX_BOMBS_CAP:
 		return
 	if GameState.spend_coins(COST_BOMB_UP):
 		SfxManager.play("shop_buy")
 		GameState.max_bombs += 1
+		GameState.save_run(_next_checkpoint_stage)
 		refresh_shop_ui()
 
 
 func _on_buy_flame_up() -> void:
+	if not visible or _is_closing or _is_in_open_cooldown():
+		return
 	if GameState.blast_range >= GameState.MAX_BLAST_RANGE_CAP:
 		return
 	if GameState.spend_coins(COST_FLAME_UP):
 		SfxManager.play("shop_buy")
 		GameState.blast_range += 1
+		GameState.save_run(_next_checkpoint_stage)
 		refresh_shop_ui()
 
 
 func _on_buy_speed() -> void:
+	if not visible or _is_closing or _is_in_open_cooldown():
+		return
 	if GameState.move_speed >= GameState.MAX_MOVE_SPEED_CAP - 0.01:
 		return
 	if GameState.spend_coins(COST_SPEED_BOOTS):
 		SfxManager.play("shop_buy")
 		GameState.move_speed = minf(GameState.MAX_MOVE_SPEED_CAP, GameState.move_speed + 25.0)
+		GameState.save_run(_next_checkpoint_stage)
 		refresh_shop_ui()
 
 
 func _on_buy_resupply() -> void:
+	if not visible or _is_closing or _is_in_open_cooldown():
+		return
 	if GameState.spend_coins(COST_RESUPPLY):
 		SfxManager.play("shop_buy")
 		GameState.resupply_tactical(3, 50.0)
+		GameState.save_run(_next_checkpoint_stage)
 		refresh_shop_ui()
 
 
 func _on_continue_pressed() -> void:
+	if not visible or _is_closing or _is_in_open_cooldown():
+		return
+	_is_closing = true
 	SfxManager.play("ui_click")
 	visible = false
-	GameState.save_run()
 	continue_pressed.emit()
 
 

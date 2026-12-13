@@ -50,15 +50,6 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("move_up", true):
-		_move_focus(-1)
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("move_down", true):
-		_move_focus(1)
-		get_viewport().set_input_as_handled()
-		return
-
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var is_left: bool = event.is_action_pressed("ui_left", true) or event.is_action_pressed("move_left", true)
 	var is_right: bool = event.is_action_pressed("ui_right", true) or event.is_action_pressed("move_right", true)
@@ -131,16 +122,6 @@ func _on_window_size_changed() -> void:
 	_syncing_ui = true
 	fullscreen_toggle.button_pressed = _get_live_fullscreen_state()
 	_syncing_ui = false
-
-
-func _move_focus(step: int) -> void:
-	var order: Array = _focus_order()
-	if order.is_empty():
-		return
-	var focused: Control = get_viewport().gui_get_focus_owner()
-	var idx: int = order.find(focused)
-	var next_idx: int = 0 if idx == -1 else posmod(idx + step, order.size())
-	(order[next_idx] as Control).grab_focus()
 
 
 func _sliders() -> Array:

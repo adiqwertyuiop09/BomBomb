@@ -162,13 +162,14 @@ func clear_active_run_checkpoint() -> void:
 	cfg.save(SAVE_PATH)
 
 
-func save_run() -> void:
+func save_run(stage_override: int = -1) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SAVE_PATH)
 	cfg.set_value("meta", "highest_stage_cleared", highest_stage_cleared)
 	cfg.set_value("meta", "has_active_run", true)
 
-	cfg.set_value("checkpoint", "current_stage", current_stage)
+	var stage_to_save: int = clampi(stage_override, 1, MAX_STAGE) if stage_override > 0 else current_stage
+	cfg.set_value("checkpoint", "current_stage", stage_to_save)
 	cfg.set_value("checkpoint", "coins", coins)
 	cfg.set_value("checkpoint", "total_coins_collected", total_coins_collected)
 	cfg.set_value("checkpoint", "total_run_time", total_run_time)
