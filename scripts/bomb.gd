@@ -8,11 +8,27 @@ const CHAIN_DETONATION_DELAY: float = 0.06
 const FOOTPRINT_QUERY_SIZE := Vector2(44.0, 44.0)
 const ACTOR_COLLISION_MASK: int = 6 # Layer 2 (Player) | Layer 4 (Zombies & Bosses)
 
-const TEX_CLASSIC: Texture2D = preload("res://assets/sprites/bomb_placed.png")
-const TEX_SPIKE: Texture2D = preload("res://assets/sprites/bomb_placed_spike.png")
-const TEX_FROST: Texture2D = preload("res://assets/sprites/bomb_placed_frost.png")
-const TEX_NAPALM: Texture2D = preload("res://assets/sprites/bomb_placed_napalm.png")
-const TEX_REMOTE: Texture2D = preload("res://assets/sprites/bomb_placed_remote.png")
+## Placed-bomb fuse animations: 4 frames side by side. Only the look of the
+## placed bomb changes; explosions are still drawn by explosion.gd.
+const ANIM_FRAMES: int = 4
+const TEX_CLASSIC: Texture2D = preload("res://assets/sprites/bomb_anim_classic.png")
+const TEX_SPIKE: Texture2D = preload("res://assets/sprites/bomb_anim_spike.png")
+const TEX_FROST: Texture2D = preload("res://assets/sprites/bomb_anim_frost.png")
+const TEX_NAPALM: Texture2D = preload("res://assets/sprites/bomb_anim_napalm.png")
+const TEX_REMOTE: Texture2D = preload("res://assets/sprites/bomb_anim_remote.png")
+## Sparks sit off to one side of each frame; these offsets put the bomb body
+## itself on the tile centre (measured from the source art, in game pixels).
+## Keys are GameState.BombType values (1 Classic, 2 Spike, 3 Frost, 4 Napalm, 5 Remote C4).
+const BODY_OFFSET: Dictionary = {
+	1: Vector2(11, -17),
+	2: Vector2(10, -16),
+	3: Vector2(1, 10),
+	4: Vector2(14, -16),
+	5: Vector2(7, -1),
+}
+## Fuse animation speed in frames per second: calm when placed, frantic at the end.
+const ANIM_FPS_START: float = 6.0
+const ANIM_FPS_END: float = 16.0
 
 @export var fuse_duration: float = 2.5
 
@@ -21,6 +37,7 @@ var blast_range: int = 2
 var bomb_type: int = GameState.BombType.CLASSIC
 
 var _elapsed: float = 0.0
+var _anim_time: float = 0.0
 var _has_exploded: bool = false
 var _chain_scheduled: bool = false
 var _passthrough_bodies: Array[PhysicsBody2D] = []
@@ -63,6 +80,7 @@ func _process(delta: float) -> void:
 
 	# Remote C4 has NO automatic fuse timer — detonates on E or chain blast
 	if bomb_type == GameState.BombType.REMOTE_C4:
+		_advance_anim(delta, ANIM_FPS_START)
 		if visual_sprite != null:
 			var led_wave: float = 0.5 + 0.5 * sin(_elapsed * 7.0)
 			var c4_scale: float = lerpf(0.98, 1.06, led_wave)
@@ -72,6 +90,7 @@ func _process(delta: float) -> void:
 
 	if visual_sprite != null:
 		var progress: float = clampf(_elapsed / maxf(0.01, fuse_duration), 0.0, 1.0)
+		_advance_anim(delta, lerpf(ANIM_FPS_START, ANIM_FPS_END, progress))
 		var pulse_speed: float = lerpf(8.0, 24.0, progress)
 		var wave: float = 0.5 + 0.5 * sin(_elapsed * pulse_speed)
 		var scale_factor: float = 1.0 + wave * lerpf(0.08, 0.22, progress)
@@ -193,9 +212,19 @@ func _on_pass_through_body_exited(body: Node2D) -> void:
 		_passthrough_bodies.erase(phys_body)
 
 
+func _advance_anim(delta: float, fps: float) -> void:
+	if visual_sprite == null:
+		return
+	_anim_time += delta * fps
+	visual_sprite.frame = int(_anim_time) % ANIM_FRAMES
+
+
 func _apply_bomb_visual() -> void:
 	if visual_sprite == null:
 		return
+	visual_sprite.hframes = ANIM_FRAMES
+	visual_sprite.vframes = 1
+	visual_sprite.offset = BODY_OFFSET.get(bomb_type, BODY_OFFSET[1])
 	match bomb_type:
 		GameState.BombType.SPIKE:
 			visual_sprite.texture = TEX_SPIKE

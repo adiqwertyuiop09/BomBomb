@@ -58,7 +58,14 @@ func _menu_buttons() -> Array:
 	return [retry_stage_button, new_run_button, main_menu_button]
 
 
+## Picking any option cuts the game over jingle instead of letting it play
+## on into the next stage or the main menu.
+func _stop_jingle() -> void:
+	SfxManager.stop("game_over")
+
+
 func _on_retry_stage_pressed() -> void:
+	_stop_jingle()
 	SfxManager.play("ui_click")
 	visible = false
 	get_tree().paused = false
@@ -66,6 +73,7 @@ func _on_retry_stage_pressed() -> void:
 
 
 func _on_new_run_pressed() -> void:
+	_stop_jingle()
 	SfxManager.play("ui_click")
 	visible = false
 	get_tree().paused = false
@@ -74,6 +82,7 @@ func _on_new_run_pressed() -> void:
 
 
 func _on_main_menu_pressed() -> void:
+	_stop_jingle()
 	SfxManager.play("ui_click")
 	visible = false
 	get_tree().paused = false

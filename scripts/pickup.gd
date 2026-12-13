@@ -10,14 +10,18 @@ enum Type {
 
 signal collected(pickup_type: Type, collector: Node2D)
 
-const TEX_COIN: Texture2D = preload("res://assets/sprites/pickup_coin.png")
-const TEX_BOMB_UP: Texture2D = preload("res://assets/sprites/pickup_bomb_up.png")
-const TEX_FLAME_UP: Texture2D = preload("res://assets/sprites/pickup_flame_up.png")
-const TEX_SPEED_BOOTS: Texture2D = preload("res://assets/sprites/pickup_speed_boots.png")
+## 4-frame idle animations (32px frames side by side). The float/bob is drawn
+## into the frames, so the sprite itself no longer moves in code.
+const ANIM_FRAMES: int = 4
+const ANIM_FPS: float = 1.0 / 0.12  # source GIFs use 120 ms per frame
+const TEX_COIN: Texture2D = preload("res://assets/sprites/pickup_anim_coin.png")
+const TEX_BOMB_UP: Texture2D = preload("res://assets/sprites/pickup_anim_bomb_up.png")
+const TEX_FLAME_UP: Texture2D = preload("res://assets/sprites/pickup_anim_flame_up.png")
+const TEX_SPEED_BOOTS: Texture2D = preload("res://assets/sprites/pickup_anim_speed_boots.png")
 
 @export var pickup_type: Type = Type.COIN
 
-var _bob_time: float = 0.0
+var _anim_time: float = 0.0
 var _collected: bool = false
 
 @onready var visual_sprite: Sprite2D = $Sprite2D
@@ -30,19 +34,24 @@ func setup(type_value: Type, world_pos: Vector2) -> void:
 
 
 func _ready() -> void:
+	# Start each pickup on a random frame so nearby drops don't bob in lockstep.
+	_anim_time = randf() * ANIM_FRAMES
 	_apply_visual()
 	body_entered.connect(_on_body_entered)
 
 
 func _process(delta: float) -> void:
-	_bob_time += delta * 5.0
-	if visual_sprite != null:
-		visual_sprite.position.y = sin(_bob_time) * 3.0
+	if visual_sprite == null:
+		return
+	_anim_time += delta * ANIM_FPS
+	visual_sprite.frame = int(_anim_time) % ANIM_FRAMES
 
 
 func _apply_visual() -> void:
 	if visual_sprite == null:
 		return
+	visual_sprite.hframes = ANIM_FRAMES
+	visual_sprite.vframes = 1
 	match pickup_type:
 		Type.COIN:
 			visual_sprite.texture = TEX_COIN
@@ -59,6 +68,7 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	if body.is_in_group("player") and body.has_method("apply_pickup"):
 		_collected = true
+		# Coins have their own sound; every power-up shares one.
 		if pickup_type == Type.COIN:
 			SfxManager.play("coin_pickup")
 		else:

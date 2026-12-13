@@ -298,6 +298,7 @@ func add_xp(amount: int) -> void:
 		return
 	xp += amount
 	var did_level: bool = false
+	var slots_before: int = unlocked_bomb_slots.size()
 	while xp >= xp_to_next_level:
 		xp -= xp_to_next_level
 		level += 1
@@ -306,7 +307,12 @@ func add_xp(amount: int) -> void:
 		did_level = true
 		leveled_up.emit(level)
 	if did_level:
-		SfxManager.play("level_up")
+		# A level that unlocks a new bomb gets the unlock sound instead of the
+		# plain level-up jingle, so the two never play over each other.
+		if unlocked_bomb_slots.size() > slots_before:
+			SfxManager.play("unlock")
+		else:
+			SfxManager.play("level_up")
 	xp_changed.emit(level, xp, xp_to_next_level)
 
 

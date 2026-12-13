@@ -14,7 +14,8 @@ const TILE_PX: int = 48
 const PIXEL_SIZE: float = 1.0 / float(TILE_PX)  # 48 px == 1 world unit (1 tile)
 
 const TEX_TILES: Texture2D = preload("res://assets/sprites/arena_tiles.png")
-const TEX_BOMB: Texture2D = preload("res://assets/sprites/bomb_placed.png")
+## Same 4-frame Classic bomb animation the game uses for placed bombs.
+const TEX_BOMB: Texture2D = preload("res://assets/sprites/bomb_anim_classic.png")
 const TEX_EXPL_CENTER: Texture2D = preload("res://assets/sprites/explosion_center.png")
 const TEX_EXPL_BEAM: Texture2D = preload("res://assets/sprites/explosion_beam.png")
 const TEX_EXPL_END: Texture2D = preload("res://assets/sprites/explosion_end.png")
@@ -369,16 +370,21 @@ func _drop_bomb() -> void:
 	var cell := Vector2i(roundi(lead_pos.x + float(GRID_W - 1) * 0.5), roundi(lead_pos.z + float(GRID_H - 1) * 0.5))
 	var bomb := Sprite3D.new()
 	bomb.texture = TEX_BOMB
+	bomb.hframes = 4
 	bomb.pixel_size = PIXEL_SIZE * 0.8
 	bomb.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	bomb.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	bomb.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	bomb.offset = Vector2(0.0, 24.0)
+	# Body sits off-centre in the frame (spark to the upper right): shift it so
+	# the bomb body is centred on the tile and rests on the floor.
+	bomb.offset = Vector2(11.0, 39.0)
 	bomb.position = cell_to_world(cell)
 	add_child(bomb)
 	var pulse := bomb.create_tween().set_loops()
 	pulse.tween_property(bomb, "scale", Vector3(1.12, 0.9, 1.0), 0.18)
 	pulse.tween_property(bomb, "scale", Vector3.ONE, 0.18)
+	var fuse := bomb.create_tween().set_loops()
+	fuse.tween_method(func(t: float) -> void: bomb.frame = int(t) % 4, 0.0, 4.0, 0.5)
 	get_tree().create_timer(BOMB_FUSE).timeout.connect(_detonate.bind(bomb, cell))
 
 

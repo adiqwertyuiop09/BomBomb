@@ -8,6 +8,11 @@ const MAX_ACTIVE_MINIONS: int = 4
 
 const BOMB_SCENE: PackedScene = preload("res://scenes/entities/bomb.tscn")
 const EXPLOSION_SCENE: PackedScene = preload("res://scenes/entities/explosion.tscn")
+const TEX_NUKE_BOMB: Texture2D = preload("res://assets/sprites/bomb_anim_nuke.png")
+## Nuke reveal: the bomb falls onto the tile, then arms before the blast.
+const NUKE_DROP_HEIGHT: float = 220.0
+const NUKE_DROP_TIME: float = 0.35
+const NUKE_ARM_TIME: float = 0.6
 const ZOMBIE_SCENE: PackedScene = preload("res://scenes/entities/zombie.tscn")
 const BOSS_SCENE: PackedScene = preload("res://scenes/entities/boss.tscn")
 
@@ -587,6 +592,50 @@ func _on_player_ultimate_requested(_world_pos: Vector2) -> void:
 		return
 
 	var center_cell: Vector2i = arena.get_nearest_walkable_cell(player.global_position)
+	_drop_nuke_bomb(center_cell)
+
+
+## Shows the nuke bomb falling onto the target tile and arming before the
+## (unchanged) tactical nuke explosion goes off. The bomb lives under
+## entities_root, so a stage change clears it and cancels the blast.
+func _drop_nuke_bomb(center_cell: Vector2i) -> void:
+	var container: Node = entities_root if entities_root != null else self
+	var target: Vector2 = arena.grid_to_world(center_cell)
+
+	var marker := Sprite2D.new()
+	marker.texture = TEX_NUKE_BOMB
+	marker.hframes = 4
+	marker.offset = Vector2(1.0, 0.0)
+	marker.z_index = 6
+	container.add_child(marker)
+	marker.global_position = target + Vector2(0.0, -NUKE_DROP_HEIGHT)
+	SfxManager.play("bomb_place")
+
+	var animate_fuse := func(t: float) -> void:
+		marker.frame = int(t * 12.0) % 4
+	var arm_glow := func(t: float) -> void:
+		marker.frame = int(t * 18.0) % 4
+		var pulse: float = 0.5 + 0.5 * sin(t * 40.0)
+		marker.modulate = Color.WHITE.lerp(Color(1.7, 1.35, 0.6, 1.0), pulse)
+		var s: float = 1.0 + 0.12 * pulse
+		marker.scale = Vector2(s, s)
+
+	var tw := marker.create_tween()
+	tw.tween_property(marker, "global_position", target, NUKE_DROP_TIME) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_method(animate_fuse, 0.0, NUKE_DROP_TIME, NUKE_DROP_TIME)
+	tw.tween_callback(func() -> void: _trigger_screen_shake(3.0, 0.12))
+	tw.tween_method(arm_glow, 0.0, NUKE_ARM_TIME, NUKE_ARM_TIME)
+	tw.tween_callback(_detonate_nuke_bomb.bind(marker, center_cell))
+
+
+func _detonate_nuke_bomb(marker: Node2D, center_cell: Vector2i) -> void:
+	if not is_instance_valid(marker):
+		return
+	marker.queue_free()
+	if _is_game_over or _is_transitioning or _is_shop_open or arena == null:
+		return
+
 	var nuke := EXPLOSION_SCENE.instantiate() as Explosion
 	if nuke == null:
 		return

@@ -59,6 +59,17 @@ func play(clip_name: String, volume_db_offset: float = 0.0, pitch_scale: float =
 	chosen.play()
 
 
+## Stops every currently playing instance of a clip (e.g. cut the game over
+## jingle when the player picks an option instead of letting it run on).
+func stop(clip_name: String) -> void:
+	var stream: AudioStream = _clips.get(clip_name)
+	if stream == null:
+		return
+	for p in _pool:
+		if p.playing and p.stream == stream:
+			p.stop()
+
+
 func set_bgm_playing(active: bool) -> void:
 	if _bgm_player == null:
 		return
@@ -94,16 +105,27 @@ func _generate_all_clips() -> void:
 	_clips["bomb_place"] = _synth_sweep(0.095, 210.0, 105.0, 0.45, "triangle", 0.08)
 	_clips["explosion"] = _synth_explosion(0.36, 155.0, 36.0, 0.62, false)
 	_clips["nuke"] = _synth_explosion(0.72, 220.0, 26.0, 0.78, true)
-	_clips["coin_pickup"] = _synth_notes([
-		{"freq": 987.77, "dur": 0.055, "wave": "square"},
-		{"freq": 1318.51, "dur": 0.095, "wave": "square"},
-	], 0.36)
-	_clips["powerup"] = _synth_notes([
-		{"freq": 523.25, "dur": 0.055, "wave": "square"},
-		{"freq": 659.25, "dur": 0.055, "wave": "square"},
-		{"freq": 783.99, "dur": 0.055, "wave": "square"},
-		{"freq": 1046.50, "dur": 0.095, "wave": "square"},
-	], 0.38)
+	# Coin pickup uses a pre-made sound file; the synth below is only a fallback.
+	var coin_file := "res://assets/audio/coin_pickup.wav"
+	if ResourceLoader.exists(coin_file):
+		_clips["coin_pickup"] = load(coin_file)
+	else:
+		_clips["coin_pickup"] = _synth_notes([
+			{"freq": 987.77, "dur": 0.055, "wave": "square"},
+			{"freq": 1318.51, "dur": 0.095, "wave": "square"},
+		], 0.36)
+	# One shared sound for every power-up pickup (Bomb Up, Flame Up, Speed
+	# Boots); the synth jingle is only a fallback if the file is missing.
+	var powerup_file := "res://assets/audio/pickup_powerup.wav"
+	if ResourceLoader.exists(powerup_file):
+		_clips["powerup"] = load(powerup_file)
+	else:
+		_clips["powerup"] = _synth_notes([
+			{"freq": 523.25, "dur": 0.055, "wave": "square"},
+			{"freq": 659.25, "dur": 0.055, "wave": "square"},
+			{"freq": 783.99, "dur": 0.055, "wave": "square"},
+			{"freq": 1046.50, "dur": 0.095, "wave": "square"},
+		], 0.38)
 	_clips["player_hurt"] = _synth_sweep(0.24, 340.0, 88.0, 0.52, "saw", 0.36)
 	_clips["zombie_hit"] = _synth_sweep(0.11, 250.0, 82.0, 0.46, "square", 0.32)
 	_clips["level_up"] = _synth_notes([
@@ -119,6 +141,10 @@ func _generate_all_clips() -> void:
 		{"freq": 880.0, "dur": 0.08, "wave": "square"},
 		{"freq": 1318.51, "dur": 0.13, "wave": "square"},
 	], 0.38)
+	# Shared "something unlocked" sound (new bomb types, exit portal opening);
+	# falls back to the old portal jingle if the file is missing.
+	var unlock_file := "res://assets/audio/unlock.wav"
+	_clips["unlock"] = load(unlock_file) if ResourceLoader.exists(unlock_file) else _clips["portal_unlock"]
 	_clips["shop_buy"] = _synth_notes([
 		{"freq": 880.0, "dur": 0.05, "wave": "square"},
 		{"freq": 1174.66, "dur": 0.05, "wave": "square"},
@@ -134,12 +160,17 @@ func _generate_all_clips() -> void:
 		{"freq": 659.25, "dur": 0.09, "wave": "square"},
 		{"freq": 1046.50, "dur": 0.26, "wave": "square"},
 	], 0.42)
-	_clips["game_over"] = _synth_notes([
-		{"freq": 392.00, "dur": 0.13, "wave": "saw"},
-		{"freq": 369.99, "dur": 0.13, "wave": "saw"},
-		{"freq": 349.23, "dur": 0.13, "wave": "saw"},
-		{"freq": 329.63, "dur": 0.28, "wave": "saw"},
-	], 0.42)
+	# 90s arcade-style game over jingle; the synth below is only a fallback.
+	var game_over_file := "res://assets/audio/game_over.wav"
+	if ResourceLoader.exists(game_over_file):
+		_clips["game_over"] = load(game_over_file)
+	else:
+		_clips["game_over"] = _synth_notes([
+			{"freq": 392.00, "dur": 0.13, "wave": "saw"},
+			{"freq": 369.99, "dur": 0.13, "wave": "saw"},
+			{"freq": 349.23, "dur": 0.13, "wave": "saw"},
+			{"freq": 329.63, "dur": 0.28, "wave": "saw"},
+		], 0.42)
 
 
 func _synth_sweep(duration_sec: float, f_start: float, f_end: float, amp: float, wave: String, noise_mix: float) -> AudioStreamWAV:
