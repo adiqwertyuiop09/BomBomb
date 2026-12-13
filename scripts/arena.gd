@@ -95,10 +95,10 @@ func generate_arena(custom_brick_ratio: float = -1.0, spawn_exit_portal: bool = 
 			elif rng.randf() < effective_ratio:
 				tile_map_layer.set_cell(cell, SOURCE_ID, ATLAS_CRACKED_BRICK)
 				brick_cells.append(cell)
-				if _tile_distance_from_spawn(cell) >= 4.0:
+				if _tile_distance_from_spawn(cell) >= 5.0:
 					far_brick_cells.append(cell)
 			else:
-				if _tile_distance_from_spawn(cell) >= 4.0:
+				if _tile_distance_from_spawn(cell) >= 5.0:
 					far_open_cells.append(cell)
 
 	while far_open_cells.size() < 16 and far_brick_cells.size() > 4:
@@ -111,7 +111,7 @@ func generate_arena(custom_brick_ratio: float = -1.0, spawn_exit_portal: bool = 
 
 	if spawn_exit_portal:
 		if far_brick_cells.is_empty():
-			var fallback_cell := Vector2i(5, 1)
+			var fallback_cell := Vector2i(6, 1)
 			tile_map_layer.set_cell(fallback_cell, SOURCE_ID, ATLAS_CRACKED_BRICK)
 			far_brick_cells.append(fallback_cell)
 			brick_cells.append(fallback_cell)
@@ -120,31 +120,78 @@ func generate_arena(custom_brick_ratio: float = -1.0, spawn_exit_portal: bool = 
 		_spawn_hidden_portal(portal_cell)
 
 
-func get_valid_zombie_spawn_cells(count: int, min_tile_distance: float = 4.0) -> Array[Vector2i]:
-	var candidates: Array[Vector2i] = []
+func get_valid_zombie_spawn_cells(
+	count: int,
+	min_tile_distance: float = 5.0,
+	excluded_cells: Array[Vector2i] = []
+) -> Array[Vector2i]:
+	var non_los_candidates: Array[Vector2i] = []
+	var los_candidates: Array[Vector2i] = []
+	for y in range(1, GRID_HEIGHT - 1):
+		for x in range(1, GRID_WIDTH - 1):
+			var cell := Vector2i(x, y)
+			if cell in SAFE_SPAWN_CELLS or cell in excluded_cells or is_cell_solid(cell):
+				continue
+			if _tile_distance_from_spawn(cell) < min_tile_distance:
+				continue
+			if _has_clear_corridor_to_spawn(cell):
+				los_candidates.append(cell)
+			else:
+				non_los_candidates.append(cell)
+
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	_shuffle_cells(non_los_candidates, rng)
+	_shuffle_cells(los_candidates, rng)
+
+	var ordered_candidates: Array[Vector2i] = []
+	ordered_candidates.append_array(non_los_candidates)
+	ordered_candidates.append_array(los_candidates)
+
+	var chosen: Array[Vector2i] = []
+	if ordered_candidates.is_empty():
+		return chosen
+
+	for idx in range(count):
+		chosen.append(ordered_candidates[idx % ordered_candidates.size()])
+	return chosen
+
+
+func get_far_boss_spawn_cell(min_tile_distance: float = 8.0) -> Vector2i:
+	var far_non_los: Array[Vector2i] = []
+	var far_any: Array[Vector2i] = []
+	var all_valid: Array[Vector2i] = []
+
 	for y in range(1, GRID_HEIGHT - 1):
 		for x in range(1, GRID_WIDTH - 1):
 			var cell := Vector2i(x, y)
 			if cell in SAFE_SPAWN_CELLS or is_cell_solid(cell):
 				continue
+			all_valid.append(cell)
 			if _tile_distance_from_spawn(cell) >= min_tile_distance:
-				candidates.append(cell)
+				far_any.append(cell)
+				if not _has_clear_corridor_to_spawn(cell):
+					far_non_los.append(cell)
+
+	if all_valid.is_empty():
+		return Vector2i(-1, -1)
 
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	for i in range(candidates.size() - 1, 0, -1):
-		var j: int = rng.randi_range(0, i)
-		var tmp: Vector2i = candidates[i]
-		candidates[i] = candidates[j]
-		candidates[j] = tmp
 
-	var chosen: Array[Vector2i] = []
-	if candidates.is_empty():
-		return chosen
+	var tier: Array[Vector2i] = far_non_los if not far_non_los.is_empty() else far_any
+	if tier.is_empty():
+		all_valid.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return _tile_distance_from_spawn(a) > _tile_distance_from_spawn(b)
+		)
+		return all_valid[0]
 
-	for idx in range(count):
-		chosen.append(candidates[idx % candidates.size()])
-	return chosen
+	_shuffle_cells(tier, rng)
+	tier.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return _tile_distance_from_spawn(a) > _tile_distance_from_spawn(b)
+	)
+	var top_count: int = mini(3, tier.size())
+	return tier[rng.randi_range(0, top_count - 1)]
 
 
 func clear_pickups() -> void:
@@ -305,6 +352,32 @@ func _clear_portal() -> void:
 
 func _tile_distance_from_spawn(cell: Vector2i) -> float:
 	return Vector2(cell - PLAYER_START_CELL).length()
+
+
+func _has_clear_corridor_to_spawn(cell: Vector2i) -> bool:
+	if cell.y == PLAYER_START_CELL.y:
+		var start_x: int = mini(PLAYER_START_CELL.x, cell.x) + 1
+		var end_x: int = maxi(PLAYER_START_CELL.x, cell.x)
+		for x in range(start_x, end_x):
+			if is_cell_solid(Vector2i(x, cell.y)):
+				return false
+		return true
+	if cell.x == PLAYER_START_CELL.x:
+		var start_y: int = mini(PLAYER_START_CELL.y, cell.y) + 1
+		var end_y: int = maxi(PLAYER_START_CELL.y, cell.y)
+		for y in range(start_y, end_y):
+			if is_cell_solid(Vector2i(cell.x, y)):
+				return false
+		return true
+	return false
+
+
+func _shuffle_cells(cells: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+	for i in range(cells.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: Vector2i = cells[i]
+		cells[i] = cells[j]
+		cells[j] = tmp
 
 
 func _roll_and_spawn_drop(cell: Vector2i) -> void:

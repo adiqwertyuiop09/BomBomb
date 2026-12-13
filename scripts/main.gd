@@ -183,34 +183,55 @@ func _spawn_stage_encounter(stage_num: int) -> void:
 
 	var wave: Array[ZombieData] = _build_stage_wave(stage_num)
 	var container: Node = entities_root if entities_root != null else self
+	var excluded_cells: Array[Vector2i] = []
 
-	var needed_cells: int = wave.size() + (1 if stage_num in [5, 10] else 0)
-	var spawn_cells: Array[Vector2i] = arena.get_valid_zombie_spawn_cells(maxi(1, needed_cells), 4.0)
-	var cell_cursor: int = 0
+	if stage_num in [5, 10] and BOSS_SCENE != null:
+		var boss_cell: Vector2i = arena.get_far_boss_spawn_cell()
+		if arena.is_interior_cell(boss_cell):
+			excluded_cells.append(boss_cell)
+			var boss := BOSS_SCENE.instantiate() as Boss
+			if boss != null:
+				var kind: Boss.BossKind = Boss.BossKind.ABOMINATION_KING if stage_num == 10 else Boss.BossKind.JUGGERNAUT
+				container.add_child(boss)
+				boss.setup(kind, arena.grid_to_world(boss_cell), arena, player, _planted_bombs)
+				boss.hp_updated.connect(_on_boss_hp_updated)
+				boss.died.connect(_on_boss_died)
+				boss.summon_minions_requested.connect(_on_boss_summon_minions)
+				boss.shockwave_requested.connect(_on_boss_shockwave_requested)
+				active_boss = boss
+				zombies_remaining += 1
+				if hud != null:
+					hud.show_boss_bar(boss.get_boss_display_name(), boss.current_hp, boss.max_hp)
 
-	if stage_num in [5, 10] and BOSS_SCENE != null and not spawn_cells.is_empty():
-		var boss_cell: Vector2i = _pick_far_boss_cell(spawn_cells)
-		spawn_cells.erase(boss_cell)
-		var boss := BOSS_SCENE.instantiate() as Boss
-		if boss != null:
-			var kind: Boss.BossKind = Boss.BossKind.ABOMINATION_KING if stage_num == 10 else Boss.BossKind.JUGGERNAUT
-			container.add_child(boss)
-			boss.setup(kind, arena.grid_to_world(boss_cell), arena, player, _planted_bombs)
-			boss.hp_updated.connect(_on_boss_hp_updated)
-			boss.died.connect(_on_boss_died)
-			boss.summon_minions_requested.connect(_on_boss_summon_minions)
-			boss.shockwave_requested.connect(_on_boss_shockwave_requested)
-			active_boss = boss
-			zombies_remaining += 1
-			if hud != null:
-				hud.show_boss_bar(boss.get_boss_display_name(), boss.current_hp, boss.max_hp)
+	if not wave.is_empty():
+		var spawn_cells: Array[Vector2i] = arena.get_valid_zombie_spawn_cells(wave.size(), 5.0, excluded_cells)
+		spawn_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return Vector2(a - PLAYER_START_TILE).length_squared() > Vector2(b - PLAYER_START_TILE).length_squared()
+		)
 
-	for i in range(wave.size()):
-		if spawn_cells.is_empty():
-			break
-		var cell: Vector2i = spawn_cells[cell_cursor % spawn_cells.size()]
-		cell_cursor += 1
-		_spawn_single_zombie(wave[i], cell, false)
+		var ordered_wave: Array[ZombieData] = []
+		for data in wave:
+			if data != null and data.chases_player:
+				ordered_wave.append(data)
+		for data in wave:
+			if data == null or not data.chases_player:
+				ordered_wave.append(data)
+
+		var used_cells: Array[Vector2i] = []
+		used_cells.append_array(excluded_cells)
+		used_cells.append_array(spawn_cells)
+
+		for i in range(ordered_wave.size()):
+			if spawn_cells.is_empty():
+				break
+			var data: ZombieData = ordered_wave[i]
+			var cell: Vector2i = spawn_cells[i % spawn_cells.size()]
+			if data != null and data.chases_player and Vector2(cell - PLAYER_START_TILE).length() < 6.0:
+				var far_replacement: Array[Vector2i] = arena.get_valid_zombie_spawn_cells(1, 6.0, used_cells)
+				if not far_replacement.is_empty():
+					cell = far_replacement[0]
+					used_cells.append(cell)
+			_spawn_single_zombie(data, cell, false)
 
 	arena.set_portal_unlocked(zombies_remaining <= 0)
 
@@ -230,17 +251,6 @@ func _spawn_single_zombie(data: ZombieData, cell: Vector2i, is_summoned_minion: 
 	if is_summoned_minion:
 		_summoned_minions.append(zombie)
 	return zombie
-
-
-func _pick_far_boss_cell(cells: Array[Vector2i]) -> Vector2i:
-	var best_cell: Vector2i = cells[0]
-	var best_dist: float = -1.0
-	for c in cells:
-		var d: float = Vector2(c - PLAYER_START_TILE).length_squared()
-		if d > best_dist:
-			best_dist = d
-			best_cell = c
-	return best_cell
 
 
 func _build_stage_wave(stage_num: int) -> Array[ZombieData]:
@@ -302,7 +312,8 @@ func _on_boss_summon_minions(use_sprinter: bool, count: int) -> void:
 		return
 
 	var to_spawn: int = mini(count, slots_available)
-	var candidate_cells: Array[Vector2i] = []
+	var preferred_cells: Array[Vector2i] = []
+	var fallback_cells: Array[Vector2i] = []
 	var player_cell: Vector2i = arena.get_nearest_walkable_cell(player.global_position) if player != null else PLAYER_START_TILE
 
 	var occupied_cells: Dictionary = {}
@@ -318,9 +329,13 @@ func _on_boss_summon_minions(use_sprinter: bool, count: int) -> void:
 			var c := Vector2i(x, y)
 			if arena.is_cell_solid(c) or _planted_bombs.has(c) or occupied_cells.has(c):
 				continue
-			if Vector2(c - player_cell).length() >= 3.0:
-				candidate_cells.append(c)
+			var dist: float = Vector2(c - player_cell).length()
+			if dist >= 4.0:
+				preferred_cells.append(c)
+			elif dist >= 3.0:
+				fallback_cells.append(c)
 
+	var candidate_cells: Array[Vector2i] = preferred_cells if not preferred_cells.is_empty() else fallback_cells
 	if candidate_cells.is_empty():
 		return
 

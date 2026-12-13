@@ -8,6 +8,7 @@ signal ultimate_requested(world_position: Vector2)
 signal hp_changed(new_hp: int)
 signal player_died
 
+const SPAWN_GRACE_DURATION: float = 1.0
 const UNLOCK_BANNER_BY_LEVEL: Dictionary = {
 	2: "LEVEL UP! SPIKE BOMB!",
 	3: "LEVEL UP! FROST BOMB!",
@@ -23,6 +24,7 @@ const UNLOCK_BANNER_BY_LEVEL: Dictionary = {
 var active_bomb_slot: int = 0
 var is_input_locked: bool = false
 var _invulnerable_timer: float = 0.0
+var _spawn_grace_timer: float = 0.0
 
 @onready var visual_sprite: AnimatedSprite2D = $Sprite2D
 
@@ -49,6 +51,9 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _spawn_grace_timer > 0.0:
+		_spawn_grace_timer = maxf(0.0, _spawn_grace_timer - delta)
+
 	if is_input_locked or GameState.hp <= 0:
 		velocity = Vector2.ZERO
 		_update_animation(Vector2.ZERO)
@@ -98,6 +103,7 @@ func prepare_for_stage(world_pos: Vector2) -> void:
 	velocity = Vector2.ZERO
 	is_input_locked = false
 	_invulnerable_timer = 0.0
+	_spawn_grace_timer = SPAWN_GRACE_DURATION
 	move_speed = GameState.move_speed
 	if not GameState.can_use_bomb_slot(active_bomb_slot + 1):
 		active_bomb_slot = 0
@@ -107,7 +113,7 @@ func prepare_for_stage(world_pos: Vector2) -> void:
 
 
 func take_damage(amount: int = 1) -> void:
-	if is_input_locked or _invulnerable_timer > 0.0 or GameState.hp <= 0:
+	if is_input_locked or _invulnerable_timer > 0.0 or _spawn_grace_timer > 0.0 or GameState.hp <= 0:
 		return
 	GameState.hp = maxi(0, GameState.hp - maxi(1, amount))
 	_invulnerable_timer = invulnerability_duration
