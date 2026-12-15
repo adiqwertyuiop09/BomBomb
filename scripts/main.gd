@@ -143,6 +143,7 @@ func start_stage(stage_num: int) -> void:
 	position = Vector2.ZERO
 	_set_camera_shake_offset(Vector2.ZERO)
 	GameState.current_stage = stage_num
+	SfxManager.play_music("endless" if GameState.game_mode == GameState.GameMode.ENDLESS else "stages")
 
 	_clear_dynamic_entities()
 
@@ -564,7 +565,7 @@ func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 				(child as CanvasItem).hide()
 			child.queue_free()
 
-	SfxManager.play("victory")
+	SfxManager.play_jingle("level_complete")
 	GameState.record_stage_cleared(GameState.MAX_STAGE)
 	GameState.clear_active_run_checkpoint()
 
@@ -922,7 +923,7 @@ func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, 
 			child.set_process(false)
 			child.set_physics_process(false)
 
-	SfxManager.play("victory" if is_victory else "game_over")
+	SfxManager.play_jingle("level_complete" if is_victory else "game_over")
 
 	if game_over_overlay != null:
 		game_over_overlay.show_game_over(stage_reached, coins_earned, reason, is_victory, is_new_best)

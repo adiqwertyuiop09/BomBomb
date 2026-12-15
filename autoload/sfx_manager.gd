@@ -3,19 +3,55 @@ extends Node
 const MIX_RATE: int = 22050
 const POOL_SIZE: int = 10
 const MIN_RETRIGGER_MSEC: int = 22
+## Looping is set in each file's import settings.
+const MUSIC_FILES: Dictionary = {
+	"title": "res://assets/audio/music/Bombomb - Title Screen.ogg",
+	"stages": "res://assets/audio/music/Bombomb - Stages.ogg",
+	"endless": "res://assets/audio/music/Bombomb - Endless Stage.ogg",
+	"level_complete": "res://assets/audio/music/Bombomb - Level Complete.mp3",
+	"game_over": "res://assets/audio/music/Bombomb - Game Over.mp3",
+}
+## Per-sound volume that evens out how loud the sources are, so music and
+## effects sit together. Measured result: looping music -14 LUFS, one-shot
+## tracks -13, effects about -13 to -15, menu clicks -17, and pickups -19 to
+## -20 (they are bright and frequent, so they stand out more than they measure).
+const MUSIC_VOLUME_DB: Dictionary = {
+	"title": -9.1,
+	"stages": -8.0,
+	"endless": -7.8,
+	"level_complete": -7.4,
+	"game_over": -7.3,
+}
+const CLIP_VOLUME_DB: Dictionary = {
+	"explosion": 1.5,
+	"zombie_hit": -3.0,
+	"boss_telegraph": -4.5,
+	"level_up": -8.5,
+	"portal_unlock": -7.0,
+	"unlock": -1.5,
+	"bill_gain": -6.0,
+	"shop_buy": -7.0,
+	"coin_pickup": -9.5,
+	"powerup": -10.0,
+	"ui_click": -5.0,
+}
+## Little tunes that would clash with a jingle, so the jingle replaces them.
+const TUNES_MUTED_BY_JINGLE: Array[String] = ["bill_gain"]
 
 var _clips: Dictionary = {}
 var _last_play_msec: Dictionary = {}
 var _pool: Array[AudioStreamPlayer] = []
 var _pool_cursor: int = 0
 var _bgm_player: AudioStreamPlayer = null
+var _jingle_player: AudioStreamPlayer = null
+var _music_track: String = ""
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_player_pool()
 	_generate_all_clips()
-	_setup_bgm_loop()
+	_setup_music()
 
 
 func has_clip(clip_name: String) -> bool:
@@ -31,6 +67,8 @@ func get_clip_names() -> Array[String]:
 
 func play(clip_name: String, volume_db_offset: float = 0.0, pitch_scale: float = 1.0) -> void:
 	if not _clips.has(clip_name):
+		return
+	if _jingle_player.playing and clip_name in TUNES_MUTED_BY_JINGLE:
 		return
 
 	var now_msec: int = Time.get_ticks_msec()
@@ -54,29 +92,48 @@ func play(clip_name: String, volume_db_offset: float = 0.0, pitch_scale: float =
 
 	chosen.stream = stream
 	chosen.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
-	chosen.volume_db = volume_db_offset
+	chosen.volume_db = volume_db_offset + float(CLIP_VOLUME_DB.get(clip_name, 0.0))
 	chosen.pitch_scale = clampf(pitch_scale, 0.4, 2.5)
 	chosen.play()
 
 
-## Stops every currently playing instance of a clip (e.g. cut the game over
-## jingle when the player picks an option instead of letting it run on).
-func stop(clip_name: String) -> void:
-	var stream: AudioStream = _clips.get(clip_name)
-	if stream == null:
+## Starts a looping track. Does nothing if it is already the current track, so
+## the music carries on between stages. While a jingle is playing, the track
+## waits for it to finish.
+func play_music(track: String) -> void:
+	if _music_track == track:
 		return
+	_music_track = track
+	if not _jingle_player.playing:
+		_start_music()
+
+
+## Ends the looping music and plays a one-shot track (victory, game over).
+func play_jingle(track: String) -> void:
+	_bgm_player.stop()
+	_music_track = ""
 	for p in _pool:
-		if p.playing and p.stream == stream:
-			p.stop()
+		for clip_name in TUNES_MUTED_BY_JINGLE:
+			if p.playing and p.stream == _clips.get(clip_name):
+				p.stop()
+	_jingle_player.stream = load(MUSIC_FILES[track])
+	_jingle_player.volume_db = MUSIC_VOLUME_DB[track]
+	_jingle_player.play()
 
 
-func set_bgm_playing(active: bool) -> void:
-	if _bgm_player == null:
+func stop_jingle() -> void:
+	if _jingle_player.playing:
+		_jingle_player.stop()
+		_start_music()
+
+
+func _start_music() -> void:
+	_bgm_player.stop()
+	if _music_track.is_empty():
 		return
-	if active and not _bgm_player.playing:
-		_bgm_player.play()
-	elif not active and _bgm_player.playing:
-		_bgm_player.stop()
+	_bgm_player.stream = load(MUSIC_FILES[_music_track])
+	_bgm_player.volume_db = MUSIC_VOLUME_DB[_music_track]
+	_bgm_player.play()
 
 
 func _build_player_pool() -> void:
@@ -90,15 +147,19 @@ func _build_player_pool() -> void:
 		_pool.append(player)
 
 
-func _setup_bgm_loop() -> void:
-	_bgm_player = AudioStreamPlayer.new()
-	_bgm_player.name = "BgmLoopPlayer"
-	_bgm_player.bus = "BGM" if AudioServer.get_bus_index("BGM") != -1 else "Master"
-	_bgm_player.volume_db = -11.5
-	_bgm_player.process_mode = Node.PROCESS_MODE_ALWAYS
-	_bgm_player.stream = _build_retro_bgm_loop()
-	add_child(_bgm_player)
-	_bgm_player.play()
+func _setup_music() -> void:
+	_bgm_player = _make_music_player("BgmLoopPlayer")
+	_jingle_player = _make_music_player("JinglePlayer")
+	_jingle_player.finished.connect(_start_music)
+
+
+func _make_music_player(player_name: String) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.name = player_name
+	player.bus = "BGM" if AudioServer.get_bus_index("BGM") != -1 else "Master"
+	player.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(player)
+	return player
 
 
 func _generate_all_clips() -> void:
@@ -158,25 +219,6 @@ func _generate_all_clips() -> void:
 	], 0.38)
 	_clips["boss_telegraph"] = _synth_boss_alarm(0.32, 260.0, 390.0, 0.46)
 	_clips["ui_click"] = _synth_sweep(0.048, 760.0, 1080.0, 0.30, "square", 0.0)
-	_clips["victory"] = _synth_notes([
-		{"freq": 392.00, "dur": 0.09, "wave": "square"},
-		{"freq": 523.25, "dur": 0.09, "wave": "square"},
-		{"freq": 659.25, "dur": 0.09, "wave": "square"},
-		{"freq": 783.99, "dur": 0.14, "wave": "square"},
-		{"freq": 659.25, "dur": 0.09, "wave": "square"},
-		{"freq": 1046.50, "dur": 0.26, "wave": "square"},
-	], 0.42)
-	# 90s arcade-style game over jingle; the synth below is only a fallback.
-	var game_over_file := "res://assets/audio/game_over.wav"
-	if ResourceLoader.exists(game_over_file):
-		_clips["game_over"] = load(game_over_file)
-	else:
-		_clips["game_over"] = _synth_notes([
-			{"freq": 392.00, "dur": 0.13, "wave": "saw"},
-			{"freq": 369.99, "dur": 0.13, "wave": "saw"},
-			{"freq": 349.23, "dur": 0.13, "wave": "saw"},
-			{"freq": 329.63, "dur": 0.28, "wave": "saw"},
-		], 0.42)
 
 
 func _synth_sweep(duration_sec: float, f_start: float, f_end: float, amp: float, wave: String, noise_mix: float) -> AudioStreamWAV:
@@ -291,51 +333,6 @@ func _synth_notes(notes: Array[Dictionary], amp: float) -> AudioStreamWAV:
 			write_idx += 1
 
 	return _make_wav(buf, false)
-
-
-func _build_retro_bgm_loop() -> AudioStreamWAV:
-	# 16-step minor chiptune bass + arp loop (0.20s per step = 3.20s seamless loop)
-	var bass_freqs: Array[float] = [
-		110.0, 110.0, 130.81, 110.0,
-		146.83, 146.83, 130.81, 164.81,
-		110.0, 110.0, 130.81, 146.83,
-		164.81, 146.83, 130.81, 98.00,
-	]
-	var arp_freqs: Array[float] = [
-		220.0, 261.63, 329.63, 261.63,
-		293.66, 349.23, 440.0, 329.63,
-		220.0, 261.63, 329.63, 392.00,
-		329.63, 293.66, 261.63, 196.00,
-	]
-
-	var step_samples: int = roundi(0.20 * float(MIX_RATE))
-	var total_samples: int = step_samples * bass_freqs.size()
-	var buf := PackedByteArray()
-	buf.resize(total_samples * 2)
-
-	var bass_phase: float = 0.0
-	var arp_phase: float = 0.0
-	var idx: int = 0
-
-	for step in range(bass_freqs.size()):
-		var bf: float = bass_freqs[step]
-		var af: float = arp_freqs[step]
-		for i in range(step_samples):
-			var t: float = float(i) / float(step_samples)
-			var bass_env: float = pow(1.0 - t, 1.3)
-			var arp_env: float = (1.0 - t) * 0.55
-			if i < 32:
-				bass_env *= float(i) / 32.0
-				arp_env *= float(i) / 32.0
-			bass_phase = fmod(bass_phase + bf / float(MIX_RATE), 1.0)
-			arp_phase = fmod(arp_phase + af / float(MIX_RATE), 1.0)
-			var bass_val: float = _osc_sample(bass_phase, "triangle") * bass_env * 0.58
-			var arp_val: float = _osc_sample(arp_phase, "square") * arp_env * 0.24
-			var s: int = clampi(roundi((bass_val + arp_val) * 0.55 * 32767.0), -32768, 32767)
-			buf.encode_s16(idx * 2, s)
-			idx += 1
-
-	return _make_wav(buf, true)
 
 
 static func _osc_sample(phase: float, wave: String) -> float:

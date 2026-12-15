@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://bq3fslylcr3df"
+path="res://.godot/imported/Bombomb - Level Complete.mp3-6e8c3624228558cf3924d655c7ea8c27.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/music/Bombomb - Level Complete.mp3"
+dest_files=["res://.godot/imported/Bombomb - Level Complete.mp3-6e8c3624228558cf3924d655c7ea8c27.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

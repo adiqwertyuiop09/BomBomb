@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://b5vhwoojrc418"
+path="res://.godot/imported/Bombomb - Game Over.mp3-d44450cb15ae4541aaa021528966b34f.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/music/Bombomb - Game Over.mp3"
+dest_files=["res://.godot/imported/Bombomb - Game Over.mp3-d44450cb15ae4541aaa021528966b34f.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

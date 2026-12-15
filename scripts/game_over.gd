@@ -81,7 +81,7 @@ func _menu_buttons() -> Array:
 ## Picking any option cuts the game over jingle instead of letting it play
 ## on into the next stage or the main menu.
 func _stop_jingle() -> void:
-	SfxManager.stop("game_over")
+	SfxManager.stop_jingle()
 
 
 func _on_retry_stage_pressed() -> void:

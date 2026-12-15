@@ -71,6 +71,7 @@ func _menu_buttons() -> Array:
 
 
 func _on_play_again_pressed() -> void:
+	SfxManager.stop_jingle()
 	SfxManager.play("ui_click")
 	visible = false
 	get_tree().paused = false
@@ -79,6 +80,7 @@ func _on_play_again_pressed() -> void:
 
 
 func _on_main_menu_pressed() -> void:
+	SfxManager.stop_jingle()
 	SfxManager.play("ui_click")
 	visible = false
 	get_tree().paused = false

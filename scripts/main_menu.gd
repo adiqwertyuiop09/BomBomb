@@ -21,6 +21,8 @@ const MAIN_GAME_SCENE: String = "res://scenes/main.tscn"
 
 func _ready() -> void:
 	get_tree().paused = false
+	SfxManager.play_music("title")
+	SfxManager.stop_jingle()
 
 	continue_button.pressed.connect(_on_continue_pressed)
 	new_game_button.pressed.connect(_on_new_game_pressed)
