@@ -68,11 +68,12 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	if body.is_in_group("player") and body.has_method("apply_pickup"):
 		_collected = true
-		# Coins have their own sound; every power-up shares one.
-		if pickup_type == Type.COIN:
-			SfxManager.play("coin_pickup")
-		else:
+		var applied_stat_upgrade: bool = bool(body.call("apply_pickup", int(pickup_type)))
+		# Coins and over-cap stat bonuses play the coin pickup sound; active
+		# stat upgrades play the shared power-up sound.
+		if applied_stat_upgrade:
 			SfxManager.play("powerup")
-		body.call("apply_pickup", int(pickup_type))
+		else:
+			SfxManager.play("coin_pickup")
 		collected.emit(pickup_type, body)
 		queue_free()

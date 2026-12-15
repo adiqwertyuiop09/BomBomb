@@ -51,10 +51,10 @@ func show_game_over(stage_reached: int, coins_earned: int, reason_text: String =
 	bills_title_label.text = "RUN BILLS"
 	if is_endless:
 		bills_stat.visible = true
-		bills_value_label.text = "+%d  (WALLET: %d)" % [maxi(0, GameState.endless_bills_earned_this_run), GameState.dollar_bills]
+		bills_value_label.text = "+%d  (WALLET %d)" % [maxi(0, GameState.endless_bills_earned_this_run), GameState.dollar_bills]
 	elif GameState.campaign_bills_earned_this_run > 0:
 		bills_stat.visible = true
-		bills_value_label.text = "+%d  (WALLET: %d)" % [GameState.campaign_bills_earned_this_run, GameState.dollar_bills]
+		bills_value_label.text = "+%d  (WALLET %d)" % [GameState.campaign_bills_earned_this_run, GameState.dollar_bills]
 	else:
 		bills_stat.visible = false
 

@@ -15,9 +15,9 @@
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_we3sy"]
 content_margin_left = 20.0
-content_margin_top = 6.0
+content_margin_top = 4.0
 content_margin_right = 20.0
-content_margin_bottom = 6.0
+content_margin_bottom = 4.0
 bg_color = Color(0.078431375, 0.105882354, 0.14117648, 1)
 border_width_bottom = 2
 border_color = Color(0.1764706, 0.23137255, 0.30588236, 1)
@@ -79,10 +79,56 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 6
 
-[sub_resource type="LabelSettings" id="LabelSettings_mj13f"]
-font_size = 12
-font_color = Color(0.72156864, 0.7921569, 0.8745098, 1)
-outline_size = 2
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4mi7y"]
+content_margin_left = 7.0
+content_margin_top = 2.0
+content_margin_right = 7.0
+content_margin_bottom = 2.0
+bg_color = Color(0.07058824, 0.101960786, 0.14117648, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.17254902, 0.23529412, 0.32156864, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="LabelSettings" id="LabelSettings_7yoph"]
+font_size = 10
+font_color = Color(0.56078434, 0.6313726, 0.72156864, 1)
+outline_size = 1
+outline_color = Color(0.043137256, 0.05882353, 0.078431375, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_qmm8d"]
+font_size = 10
+font_color = Color(0.8862745, 0.9098039, 0.9411765, 1)
+outline_size = 1
+outline_color = Color(0.043137256, 0.05882353, 0.078431375, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_t0png"]
+font_size = 10
+font_color = Color(0.56078434, 0.6313726, 0.72156864, 1)
+outline_size = 1
+outline_color = Color(0.043137256, 0.05882353, 0.078431375, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_b6swc"]
+font_size = 10
+font_color = Color(0.8862745, 0.9098039, 0.9411765, 1)
+outline_size = 1
+outline_color = Color(0.043137256, 0.05882353, 0.078431375, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_27rlx"]
+font_size = 10
+font_color = Color(0.56078434, 0.6313726, 0.72156864, 1)
+outline_size = 1
+outline_color = Color(0.043137256, 0.05882353, 0.078431375, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_vuvg6"]
+font_size = 10
+font_color = Color(0.8862745, 0.9098039, 0.9411765, 1)
+outline_size = 1
 outline_color = Color(0.043137256, 0.05882353, 0.078431375, 1)
 
 [sub_resource type="LabelSettings" id="LabelSettings_4mi7y"]
@@ -459,10 +505,224 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_1e6lo")
 value = 35.0
 show_percentage = false
 
-[node name="BombStatsLabel" type="Label" parent="Overlay/TopBar/TopRow/LeftGroup" unique_id=640336177]
+[node name="StatsPanel" type="PanelContainer" parent="Overlay/TopBar/TopRow/LeftGroup" unique_id=740776483]
 layout_mode = 2
-text = "BOMBS 1 • RNG 2"
-label_settings = SubResource("LabelSettings_mj13f")
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_4mi7y")
+
+[node name="StatsBox" type="VBoxContainer" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel" unique_id=743579554]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="BombRow" type="HBoxContainer" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox" unique_id=205330741]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="TagLabel" type="Label" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow" unique_id=853681340]
+custom_minimum_size = Vector2(26, 0)
+layout_mode = 2
+text = "BMB"
+label_settings = SubResource("LabelSettings_7yoph")
+
+[node name="PipBar" type="HBoxContainer" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow" unique_id=1866250243]
+custom_minimum_size = Vector2(54, 7)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Pip1" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow/PipBar" unique_id=1177286118]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip2" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow/PipBar" unique_id=307761119]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip3" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow/PipBar" unique_id=863364210]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip4" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow/PipBar" unique_id=1760476713]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip5" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow/PipBar" unique_id=336365354]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip6" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow/PipBar" unique_id=1138313475]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="ValueLabel" type="Label" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow" unique_id=1873408703]
+custom_minimum_size = Vector2(22, 0)
+layout_mode = 2
+text = "1/6"
+label_settings = SubResource("LabelSettings_qmm8d")
+horizontal_alignment = 2
+
+[node name="RangeRow" type="HBoxContainer" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox" unique_id=1727159949]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="TagLabel" type="Label" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow" unique_id=1468055473]
+custom_minimum_size = Vector2(26, 0)
+layout_mode = 2
+text = "RNG"
+label_settings = SubResource("LabelSettings_t0png")
+
+[node name="PipBar" type="HBoxContainer" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow" unique_id=1365863378]
+custom_minimum_size = Vector2(54, 7)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Pip1" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow/PipBar" unique_id=26658400]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip2" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow/PipBar" unique_id=2006729450]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip3" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow/PipBar" unique_id=983169431]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip4" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow/PipBar" unique_id=986324399]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip5" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow/PipBar" unique_id=919848565]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip6" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow/PipBar" unique_id=1997152469]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip7" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow/PipBar" unique_id=636307504]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="ValueLabel" type="Label" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow" unique_id=441014300]
+custom_minimum_size = Vector2(22, 0)
+layout_mode = 2
+text = "2/7"
+label_settings = SubResource("LabelSettings_b6swc")
+horizontal_alignment = 2
+
+[node name="SpeedRow" type="HBoxContainer" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox" unique_id=1548316610]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="TagLabel" type="Label" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow" unique_id=1623000355]
+custom_minimum_size = Vector2(26, 0)
+layout_mode = 2
+text = "SPD"
+label_settings = SubResource("LabelSettings_27rlx")
+
+[node name="PipBar" type="HBoxContainer" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow" unique_id=1498813747]
+custom_minimum_size = Vector2(54, 7)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Pip1" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow/PipBar" unique_id=1279304022]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip2" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow/PipBar" unique_id=385601709]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip3" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow/PipBar" unique_id=816256461]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip4" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow/PipBar" unique_id=1705449878]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip5" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow/PipBar" unique_id=1471051124]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="Pip6" type="ColorRect" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow/PipBar" unique_id=1936726133]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+color = Color(0.14901961, 0.16862746, 0.20392157, 1)
+
+[node name="ValueLabel" type="Label" parent="Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow" unique_id=1293314062]
+custom_minimum_size = Vector2(22, 0)
+layout_mode = 2
+text = "1/6"
+label_settings = SubResource("LabelSettings_vuvg6")
+horizontal_alignment = 2
 
 [node name="CenterGroup" type="VBoxContainer" parent="Overlay/TopBar/TopRow" unique_id=1056222706]
 layout_mode = 2

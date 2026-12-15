@@ -2,16 +2,20 @@ class_name SupplyShop
 extends CanvasLayer
 ## Between-stage shop. Styling comes from res://resources/ui/bombomb_theme.tres.
 ## main.gd calls open_shop() / close_shop() and listens for continue_pressed.
-## Prices, caps and purchase effects are unchanged from the original shop.
+## Offers Medkits and individual special bomb ammo packs (stat upgrades drop from bricks).
 
 signal continue_pressed
 
 const COST_MEDKIT: int = 40
-const COST_BOMB_UP: int = 50
-const COST_FLAME_UP: int = 50
-const COST_SPEED_BOOTS: int = 45
-const COST_RESUPPLY: int = 35
+const MAX_SPECIAL_AMMO_CAP: int = 15
 const OPEN_INPUT_COOLDOWN_MS: int = 350
+
+const BOMB_SHOP_CONFIG: Dictionary = {
+	2: {"pack": 3, "cost": 35, "unlock_level": 2, "effect": "Piercing blast"},
+	3: {"pack": 3, "cost": 45, "unlock_level": 3, "effect": "Chills & slows enemies"},
+	4: {"pack": 2, "cost": 55, "unlock_level": 4, "effect": "Lingering fire zone"},
+	5: {"pack": 2, "cost": 60, "unlock_level": 5, "effect": "Manual detonation"},
+}
 
 const TEX_COIN: Texture2D = preload("res://assets/sprites/icon_coin.png")
 
@@ -27,19 +31,24 @@ var _next_checkpoint_stage: int = 1
 @onready var continue_button: Button = $Root/Center/Window/Body/Footer/ContinueButton
 
 @onready var btn_medkit: Button = $Root/Center/Window/Body/ItemMedkit/BuyButton
-@onready var btn_bomb_up: Button = $Root/Center/Window/Body/ItemBombUp/BuyButton
-@onready var btn_flame_up: Button = $Root/Center/Window/Body/ItemFlameUp/BuyButton
-@onready var btn_speed: Button = $Root/Center/Window/Body/ItemSpeed/BuyButton
-@onready var btn_resupply: Button = $Root/Center/Window/Body/ItemResupply/BuyButton
+@onready var btn_spike: Button = $Root/Center/Window/Body/ItemSpike/BuyButton
+@onready var btn_frost: Button = $Root/Center/Window/Body/ItemFrost/BuyButton
+@onready var btn_napalm: Button = $Root/Center/Window/Body/ItemNapalm/BuyButton
+@onready var btn_remote: Button = $Root/Center/Window/Body/ItemRemote/BuyButton
+
+@onready var desc_spike: Label = $Root/Center/Window/Body/ItemSpike/DescLabel
+@onready var desc_frost: Label = $Root/Center/Window/Body/ItemFrost/DescLabel
+@onready var desc_napalm: Label = $Root/Center/Window/Body/ItemNapalm/DescLabel
+@onready var desc_remote: Label = $Root/Center/Window/Body/ItemRemote/DescLabel
 
 
 func _ready() -> void:
 	visible = false
 	btn_medkit.pressed.connect(_on_buy_medkit)
-	btn_bomb_up.pressed.connect(_on_buy_bomb_up)
-	btn_flame_up.pressed.connect(_on_buy_flame_up)
-	btn_speed.pressed.connect(_on_buy_speed)
-	btn_resupply.pressed.connect(_on_buy_resupply)
+	btn_spike.pressed.connect(_buy_bomb_ammo.bind(2))
+	btn_frost.pressed.connect(_buy_bomb_ammo.bind(3))
+	btn_napalm.pressed.connect(_buy_bomb_ammo.bind(4))
+	btn_remote.pressed.connect(_buy_bomb_ammo.bind(5))
 	continue_button.pressed.connect(_on_continue_pressed)
 	MenuFocus.follow_mouse(_focus_order())
 	MenuFocus.chain(_focus_order())
@@ -47,9 +56,8 @@ func _ready() -> void:
 	GameState.coins_changed.connect(_on_state_changed_int)
 	GameState.dollar_bills_changed.connect(_on_state_changed_int)
 	GameState.hp_changed.connect(_on_state_changed_hp)
-	GameState.bomb_stats_changed.connect(_on_state_changed_bombs)
-	GameState.move_speed_changed.connect(_on_state_changed_float)
-	GameState.ultimate_charge_changed.connect(_on_state_changed_float)
+	GameState.bomb_ammo_changed.connect(_on_bomb_ammo_changed)
+	GameState.unlocked_bomb_slots_changed.connect(_on_unlocked_bomb_slots_changed)
 
 
 func _input(event: InputEvent) -> void:
@@ -71,7 +79,7 @@ func open_shop(cleared_stage: int) -> void:
 	boss_warning_label.visible = next_is_boss
 	if next_is_boss:
 		boss_warning_label.text = "NEXT: BOSS ON FLOOR %d" % (cleared_stage + 1)
-	refresh_shop_ui()
+	_refresh_ui()
 	visible = true
 	# NEXT STAGE first, so mashing ENTER after a stage never spends coins.
 	continue_button.grab_focus()
@@ -82,37 +90,51 @@ func close_shop() -> void:
 	visible = false
 
 
+func refresh_shop_ui() -> void:
+	_refresh_ui()
+
+
 func _is_in_open_cooldown() -> bool:
 	return Time.get_ticks_msec() - _opened_at_ms < OPEN_INPUT_COOLDOWN_MS
 
 
-func refresh_shop_ui() -> void:
+func _refresh_ui() -> void:
 	coins_label.text = str(GameState.coins)
 	bills_label.text = "+1 BILL EARNED  •  WALLET: %d" % GameState.dollar_bills
 
 	var hp_full: bool = GameState.hp >= GameState.max_hp
-	_set_price(btn_medkit, COST_MEDKIT, "FULL" if hp_full else "")
+	_set_price(btn_medkit, COST_MEDKIT, hp_full, "FULL")
 
-	var bombs_capped: bool = GameState.max_bombs >= GameState.MAX_BOMBS_CAP
-	_set_price(btn_bomb_up, COST_BOMB_UP, "MAXED" if bombs_capped else "")
+	var bomb_rows: Dictionary = {
+		2: {"btn": btn_spike, "desc": desc_spike},
+		3: {"btn": btn_frost, "desc": desc_frost},
+		4: {"btn": btn_napalm, "desc": desc_napalm},
+		5: {"btn": btn_remote, "desc": desc_remote},
+	}
+	for slot in [2, 3, 4, 5]:
+		var cfg: Dictionary = BOMB_SHOP_CONFIG[slot]
+		var pack: int = int(cfg["pack"])
+		var cost: int = int(cfg["cost"])
+		var unlock_level: int = int(cfg["unlock_level"])
+		var effect: String = str(cfg["effect"])
+		var row_nodes: Dictionary = bomb_rows[slot]
+		var btn: Button = row_nodes["btn"]
+		var desc_lbl: Label = row_nodes["desc"]
 
-	var range_capped: bool = GameState.blast_range >= GameState.MAX_BLAST_RANGE_CAP
-	_set_price(btn_flame_up, COST_FLAME_UP, "MAXED" if range_capped else "")
-
-	var speed_capped: bool = GameState.move_speed >= GameState.MAX_MOVE_SPEED_CAP - 0.01
-	_set_price(btn_speed, COST_SPEED_BOOTS, "MAXED" if speed_capped else "")
-
-	var has_special_unlocked: bool = GameState.unlocked_bomb_slots.size() > 1
-	var ult_full: bool = GameState.ultimate_charge >= 100.0 - 0.01
-	var nothing_needed: bool = (not has_special_unlocked) and ult_full
-	_set_price(btn_resupply, COST_RESUPPLY, "FULL" if nothing_needed else "")
+		if not GameState.is_bomb_slot_unlocked(slot):
+			desc_lbl.text = "%s  •  Unlocks at LVL %d" % [effect, unlock_level]
+			_set_price(btn, cost, true, "LVL %d" % unlock_level)
+		else:
+			var ammo: int = GameState.get_bomb_ammo(slot)
+			desc_lbl.text = "+%d ammo (%s)  •  Stock: %d/%d" % [pack, effect, ammo, MAX_SPECIAL_AMMO_CAP]
+			_set_price(btn, cost, ammo >= MAX_SPECIAL_AMMO_CAP, "MAXED")
 
 
 ## A price button shows the coin sprite and the cost. If the item can't be
-## bought any more it shows the reason instead (FULL / MAXED) with no coin.
+## bought any more it shows the reason instead (FULL / MAXED / LVL N) with no coin.
 ## Too expensive keeps the price visible but disabled (dimmed by the theme).
-func _set_price(btn: Button, cost: int, blocked_text: String) -> void:
-	if blocked_text.is_empty():
+func _set_price(btn: Button, cost: int, is_blocked: bool, blocked_text: String = "") -> void:
+	if not is_blocked:
 		btn.text = str(cost)
 		btn.icon = TEX_COIN
 		btn.disabled = GameState.coins < cost
@@ -123,7 +145,7 @@ func _set_price(btn: Button, cost: int, blocked_text: String) -> void:
 
 
 func _focus_order() -> Array:
-	return [btn_medkit, btn_bomb_up, btn_flame_up, btn_speed, btn_resupply, continue_button]
+	return [btn_medkit, btn_spike, btn_frost, btn_napalm, btn_remote, continue_button]
 
 
 func _on_buy_medkit() -> void:
@@ -135,53 +157,25 @@ func _on_buy_medkit() -> void:
 		SfxManager.play("shop_buy")
 		GameState.hp = mini(GameState.max_hp, GameState.hp + 1)
 		GameState.save_run(_next_checkpoint_stage)
-		refresh_shop_ui()
+		_refresh_ui()
 
 
-func _on_buy_bomb_up() -> void:
+func _buy_bomb_ammo(slot: int) -> void:
 	if not visible or _is_closing or _is_in_open_cooldown():
 		return
-	if GameState.max_bombs >= GameState.MAX_BOMBS_CAP:
+	if not BOMB_SHOP_CONFIG.has(slot) or not GameState.is_bomb_slot_unlocked(slot):
 		return
-	if GameState.spend_coins(COST_BOMB_UP):
+	var ammo: int = GameState.get_bomb_ammo(slot)
+	if ammo >= MAX_SPECIAL_AMMO_CAP:
+		return
+	var cfg: Dictionary = BOMB_SHOP_CONFIG[slot]
+	var cost: int = int(cfg["cost"])
+	var pack: int = int(cfg["pack"])
+	if GameState.spend_coins(cost):
+		GameState.add_bomb_ammo(slot, mini(pack, MAX_SPECIAL_AMMO_CAP - ammo))
 		SfxManager.play("shop_buy")
-		GameState.max_bombs += 1
 		GameState.save_run(_next_checkpoint_stage)
-		refresh_shop_ui()
-
-
-func _on_buy_flame_up() -> void:
-	if not visible or _is_closing or _is_in_open_cooldown():
-		return
-	if GameState.blast_range >= GameState.MAX_BLAST_RANGE_CAP:
-		return
-	if GameState.spend_coins(COST_FLAME_UP):
-		SfxManager.play("shop_buy")
-		GameState.blast_range += 1
-		GameState.save_run(_next_checkpoint_stage)
-		refresh_shop_ui()
-
-
-func _on_buy_speed() -> void:
-	if not visible or _is_closing or _is_in_open_cooldown():
-		return
-	if GameState.move_speed >= GameState.MAX_MOVE_SPEED_CAP - 0.01:
-		return
-	if GameState.spend_coins(COST_SPEED_BOOTS):
-		SfxManager.play("shop_buy")
-		GameState.move_speed = minf(GameState.MAX_MOVE_SPEED_CAP, GameState.move_speed + 25.0)
-		GameState.save_run(_next_checkpoint_stage)
-		refresh_shop_ui()
-
-
-func _on_buy_resupply() -> void:
-	if not visible or _is_closing or _is_in_open_cooldown():
-		return
-	if GameState.spend_coins(COST_RESUPPLY):
-		SfxManager.play("shop_buy")
-		GameState.resupply_tactical(3, 50.0)
-		GameState.save_run(_next_checkpoint_stage)
-		refresh_shop_ui()
+		_refresh_ui()
 
 
 func _on_continue_pressed() -> void:
@@ -195,19 +189,19 @@ func _on_continue_pressed() -> void:
 
 func _on_state_changed_int(_val: int) -> void:
 	if visible:
-		refresh_shop_ui()
+		_refresh_ui()
 
 
 func _on_state_changed_hp(_hp: int, _max_hp: int) -> void:
 	if visible:
-		refresh_shop_ui()
+		_refresh_ui()
 
 
-func _on_state_changed_bombs(_max_bombs: int, _blast_range: int) -> void:
+func _on_bomb_ammo_changed(_slot_number: int, _ammo: int) -> void:
 	if visible:
-		refresh_shop_ui()
+		_refresh_ui()
 
 
-func _on_state_changed_float(_val: float) -> void:
+func _on_unlocked_bomb_slots_changed(_slots: Array[int]) -> void:
 	if visible:
-		refresh_shop_ui()
+		_refresh_ui()

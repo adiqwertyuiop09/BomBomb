@@ -168,11 +168,32 @@ custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="BillsRow" type="HBoxContainer" parent="Root/Layout/Column" unique_id=1263765379]
+[node name="BillsStat" type="VBoxContainer" parent="Root/Layout/Column" unique_id=842148853]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 0
+
+[node name="HeaderRow" type="HBoxContainer" parent="Root/Layout/Column/BillsStat" unique_id=106526791]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="BillIcon" type="TextureRect" parent="Root/Layout/Column/BillsRow" unique_id=15680243]
+[node name="BillsTitle" type="Label" parent="Root/Layout/Column/BillsStat/HeaderRow" unique_id=1303836003]
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+text = "BILLS"
+
+[node name="BonusBadge" type="Label" parent="Root/Layout/Column/BillsStat/HeaderRow" unique_id=233951908]
+visible = false
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+theme_override_font_sizes/font_size = 12
+text = "FIRST-CLEAR BONUS"
+
+[node name="ValueRow" type="HBoxContainer" parent="Root/Layout/Column/BillsStat" unique_id=2131184104]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BillIcon" type="TextureRect" parent="Root/Layout/Column/BillsStat/ValueRow" unique_id=1949276636]
 texture_filter = 1
 custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
@@ -181,17 +202,18 @@ texture = ExtResource("5_sxxsh")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="BillsLabel" type="Label" parent="Root/Layout/Column/BillsRow" unique_id=701423190]
+[node name="BillsValue" type="Label" parent="Root/Layout/Column/BillsStat/ValueRow" unique_id=201654908]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 theme_override_colors/font_color = Color(0.49019608, 0.8784314, 0.56078434, 1)
-text = "+0 BILLS  •  WALLET: 0"
+text = "0"
 
-[node name="MilestoneLabel" type="Label" parent="Root/Layout/Column/BillsRow" unique_id=584481594]
+[node name="WalletLabel" type="Label" parent="Root/Layout/Column/BillsStat/ValueRow" unique_id=96503492]
 visible = false
 layout_mode = 2
-theme_type_variation = &"AccentLabel"
-text = "FIRST-CLEAR MILESTONE!"
+theme_type_variation = &"HintLabel"
+theme_override_font_sizes/font_size = 13
+text = "(WALLET 0)"
 
 [node name="ButtonsGap" type="Control" parent="Root/Layout/Column" unique_id=412585896]
 custom_minimum_size = Vector2(0, 28)

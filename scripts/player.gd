@@ -129,42 +129,60 @@ func take_damage(amount: int = 1) -> void:
 		player_died.emit()
 
 
-func apply_pickup(pickup_type_int: int) -> void:
+func apply_pickup(pickup_type_int: int) -> bool:
 	match pickup_type_int as Pickup.Type:
 		Pickup.Type.COIN:
 			GameState.add_coins(10)
+			return false
 		Pickup.Type.BOMB_UP:
-			GameState.grant_bomb_up()
+			if GameState.grant_bomb_up():
+				return true
+			_show_floating_popup("+%d COINS" % GameState.OVER_CAP_COIN_BONUS, Color("#ffd15c"))
+			return false
 		Pickup.Type.FLAME_UP:
-			GameState.grant_flame_up()
+			if GameState.grant_flame_up():
+				return true
+			_show_floating_popup("+%d COINS" % GameState.OVER_CAP_COIN_BONUS, Color("#ffd15c"))
+			return false
 		Pickup.Type.SPEED_BOOTS:
-			GameState.grant_speed_boots()
+			if GameState.grant_speed_boots():
+				return true
+			_show_floating_popup("+%d COINS" % GameState.OVER_CAP_COIN_BONUS, Color("#ffd15c"))
+			return false
+	return false
 
 
 func show_level_up_popup(new_level: int = 2) -> void:
+	_show_floating_popup(str(UNLOCK_BANNER_BY_LEVEL.get(new_level, "LEVEL UP!")), Color("#ffe45e"))
+
+
+func _show_floating_popup(text: String, font_color: Color) -> void:
 	var host: Node = get_parent()
 	if host == null:
 		return
+	var target_parent: Node = host.get_node_or_null("Entities")
+	if target_parent == null:
+		target_parent = host
 
 	var holder := Node2D.new()
 	holder.global_position = global_position + Vector2(0.0, -30.0)
 	holder.z_index = 15
 
 	var lbl := Label.new()
-	lbl.text = str(UNLOCK_BANNER_BY_LEVEL.get(new_level, "LEVEL UP!"))
+	lbl.text = text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.position = Vector2(-110.0, -12.0)
 	lbl.custom_minimum_size = Vector2(220.0, 24.0)
 
 	var settings := LabelSettings.new()
 	settings.font_size = 15
-	settings.font_color = Color("#ffe45e")
+	settings.font_color = font_color
 	settings.outline_size = 3
 	settings.outline_color = Color("#090d12")
 	lbl.label_settings = settings
 
 	holder.add_child(lbl)
-	host.add_child(holder)
+	target_parent.add_child(holder)
 
 	holder.scale = Vector2(0.75, 0.75)
 	var tw: Tween = holder.create_tween()

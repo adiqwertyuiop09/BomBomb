@@ -17,6 +17,10 @@ const BILL_TOAST_TARGET_Y: float = 54.0
 const BILL_TOAST_START_Y: float = 42.0
 const WAVE_BANNER_TARGET_Y: float = 108.0
 const WAVE_BANNER_START_Y: float = 98.0
+const STAT_PIP_EMPTY_COLOR: Color = Color("#262B34")
+const STAT_BOMB_FILL_COLOR: Color = Color("#F4A236")
+const STAT_RANGE_FILL_COLOR: Color = Color("#E85D4A")
+const STAT_SPEED_FILL_COLOR: Color = Color("#4CC9F0")
 
 @export var initial_stage_seconds: int = 150
 @export var countdown_enabled: bool = true
@@ -49,6 +53,10 @@ var _last_displayed_bills: int = -1
 var _bills_pulse_tween: Tween = null
 var _bill_toast_tween: Tween = null
 var _wave_banner_tween: Tween = null
+var _last_bomb_level: int = -1
+var _last_range_level: int = -1
+var _last_speed_level: int = -1
+var _stat_row_tweens: Dictionary = {}
 
 @onready var overlay: Control = $Overlay
 @onready var survivor_icon: TextureRect = $Overlay/TopBar/TopRow/LeftGroup/PortraitFrame/SurvivorIcon
@@ -56,7 +64,15 @@ var _wave_banner_tween: Tween = null
 @onready var level_box: VBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/LevelBox
 @onready var level_label: Label = $Overlay/TopBar/TopRow/LeftGroup/LevelBox/LevelLabel
 @onready var xp_bar: ProgressBar = $Overlay/TopBar/TopRow/LeftGroup/LevelBox/XPBar
-@onready var bomb_stats_label: Label = $Overlay/TopBar/TopRow/LeftGroup/BombStatsLabel
+@onready var bomb_row: HBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow
+@onready var bomb_pip_bar: HBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow/PipBar
+@onready var bomb_value_label: Label = $Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/BombRow/ValueLabel
+@onready var range_row: HBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow
+@onready var range_pip_bar: HBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow/PipBar
+@onready var range_value_label: Label = $Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/RangeRow/ValueLabel
+@onready var speed_row: HBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow
+@onready var speed_pip_bar: HBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow/PipBar
+@onready var speed_value_label: Label = $Overlay/TopBar/TopRow/LeftGroup/StatsPanel/StatsBox/SpeedRow/ValueLabel
 @onready var stage_label: Label = $Overlay/TopBar/TopRow/CenterGroup/StageLabel
 @onready var timer_label: Label = $Overlay/TopBar/TopRow/CenterGroup/TimerLabel
 @onready var zombie_count_label: Label = $Overlay/TopBar/TopRow/RightGroup/ZombieBadge/ZombieCountLabel
@@ -121,6 +137,7 @@ func _ready() -> void:
 	GameState.xp_changed.connect(_on_game_state_xp_changed)
 	GameState.leveled_up.connect(_on_game_state_leveled_up)
 	GameState.bomb_stats_changed.connect(update_bomb_stats)
+	GameState.move_speed_changed.connect(update_move_speed)
 	GameState.unlocked_bomb_slots_changed.connect(_on_unlocked_slots_changed)
 	GameState.bomb_ammo_changed.connect(_on_bomb_ammo_changed)
 	GameState.bomb_slot_depleted.connect(_on_bomb_slot_depleted)
@@ -167,6 +184,7 @@ func sync_from_game_state() -> void:
 	update_coins(GameState.coins)
 	update_dollar_bills(GameState.dollar_bills)
 	update_bomb_stats(GameState.max_bombs, GameState.blast_range)
+	update_move_speed(GameState.move_speed)
 	update_ultimate_charge(GameState.ultimate_charge)
 	update_survivor_portrait(GameState.equipped_skin)
 	_refresh_slot_highlights()
@@ -378,8 +396,55 @@ func show_wave_banner(title: String, subtitle: String = "") -> void:
 
 
 func update_bomb_stats(max_bombs: int = 1, blast_range: int = 2) -> void:
-	if bomb_stats_label != null:
-		bomb_stats_label.text = "BOMBS %d • RNG %d" % [maxi(1, max_bombs), maxi(1, blast_range)]
+	var bomb_level: int = clampi(max_bombs, 1, 6)
+	var range_level: int = clampi(blast_range, 1, 7)
+	_apply_stat_row(bomb_pip_bar, bomb_value_label, bomb_level, 6, STAT_BOMB_FILL_COLOR)
+	_apply_stat_row(range_pip_bar, range_value_label, range_level, 7, STAT_RANGE_FILL_COLOR)
+	if _last_bomb_level >= 0 and bomb_level > _last_bomb_level:
+		_flash_stat_row("bomb", bomb_row, STAT_BOMB_FILL_COLOR)
+	if _last_range_level >= 0 and range_level > _last_range_level:
+		_flash_stat_row("range", range_row, STAT_RANGE_FILL_COLOR)
+	_last_bomb_level = bomb_level
+	_last_range_level = range_level
+
+
+func update_move_speed(move_speed: float = GameState.DEFAULT_MOVE_SPEED) -> void:
+	var speed_level: int = clampi(roundi((move_speed - 200.0) / 25.0) + 1, 1, 6)
+	_apply_stat_row(speed_pip_bar, speed_value_label, speed_level, 6, STAT_SPEED_FILL_COLOR)
+	if _last_speed_level >= 0 and speed_level > _last_speed_level:
+		_flash_stat_row("speed", speed_row, STAT_SPEED_FILL_COLOR)
+	_last_speed_level = speed_level
+
+
+func _apply_stat_row(pip_bar: HBoxContainer, value_label: Label, filled_count: int, total_pips: int, fill_color: Color) -> void:
+	if pip_bar != null:
+		var count: int = pip_bar.get_child_count()
+		for i in range(count):
+			var pip := pip_bar.get_child(i) as ColorRect
+			if pip != null:
+				pip.color = fill_color if i < filled_count else STAT_PIP_EMPTY_COLOR
+	if value_label != null:
+		value_label.text = "%d/%d" % [filled_count, total_pips]
+
+
+func _flash_stat_row(row_key: String, row: Control, accent_color: Color) -> void:
+	if row == null:
+		return
+	var prev: Variant = _stat_row_tweens.get(row_key, null)
+	if prev is Tween and (prev as Tween).is_valid():
+		(prev as Tween).kill()
+	var hdr_flash := Color(
+		1.0 + accent_color.r * 0.95,
+		1.0 + accent_color.g * 0.95,
+		1.0 + accent_color.b * 0.95,
+		1.0
+	)
+	row.modulate = Color.WHITE
+	var tw: Tween = row.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(row, "modulate", hdr_flash, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(row, "modulate", Color.WHITE, 0.34).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_stat_row_tweens[row_key] = tw
 
 
 func _animate_ultimate_slot(delta: float) -> void:
@@ -436,6 +501,9 @@ func _on_bomb_slot_depleted(slot_num: int) -> void:
 
 func _on_run_reset() -> void:
 	_last_displayed_bills = -1
+	_last_bomb_level = -1
+	_last_range_level = -1
+	_last_speed_level = -1
 	select_bomb_slot(0)
 	sync_from_game_state()
 

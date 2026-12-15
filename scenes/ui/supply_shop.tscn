@@ -4,11 +4,11 @@
 [ext_resource type="Texture2D" uid="uid://di8c7rnpeiqds" path="res://assets/sprites/icon_coin.png" id="2_lglv1"]
 [ext_resource type="Texture2D" uid="uid://x1tnlwfc0iry" path="res://assets/sprites/icon_dollar_bill.png" id="3_jbcqd"]
 [ext_resource type="Texture2D" uid="uid://dfrgph3n0ipmn" path="res://assets/sprites/shop_medkit.png" id="3_xi16m"]
-[ext_resource type="Texture2D" uid="uid://cqew1xhyxmffh" path="res://assets/sprites/pickup_bomb_up.png" id="4_jbcqd"]
-[ext_resource type="Texture2D" uid="uid://c0px1o6afktdk" path="res://assets/sprites/pickup_flame_up.png" id="5_cnrif"]
-[ext_resource type="Texture2D" uid="uid://0um8obqxnjq1" path="res://assets/sprites/pickup_speed_boots.png" id="6_i7m7j"]
-[ext_resource type="Texture2D" uid="uid://6a3us11vw6c" path="res://assets/sprites/shop_resupply.png" id="7_5kgkj"]
+[ext_resource type="Texture2D" uid="uid://cpyu36dbudd84" path="res://assets/sprites/bomb_spike.png" id="6_xi16m"]
+[ext_resource type="Texture2D" uid="uid://mbilpbcxc1rg" path="res://assets/sprites/bomb_frost.png" id="7_jbcqd"]
+[ext_resource type="Texture2D" uid="uid://4g71pci5iuef" path="res://assets/sprites/bomb_napalm.png" id="8_cnrif"]
 [ext_resource type="Theme" uid="uid://rqj7pumrhv34" path="res://resources/ui/bombomb_theme.tres" id="8_theme"]
+[ext_resource type="Texture2D" uid="uid://bxrv3oybv5k0a" path="res://assets/sprites/bomb_remote.png" id="9_i7m7j"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cnrif"]
 content_margin_left = 8.0
@@ -180,141 +180,141 @@ alignment = 0
 [node name="Rule1" type="HSeparator" parent="Root/Center/Window/Body" unique_id=1239158337]
 layout_mode = 2
 
-[node name="ItemBombUp" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=476432655]
+[node name="ItemSpike" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=476432655]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemBombUp" unique_id=15607472]
+[node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemSpike" unique_id=15607472]
 texture_filter = 1
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 size_flags_vertical = 4
-texture = ExtResource("4_jbcqd")
+texture = ExtResource("6_xi16m")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="NameLabel" type="Label" parent="Root/Center/Window/Body/ItemBombUp" unique_id=1410617285]
+[node name="NameLabel" type="Label" parent="Root/Center/Window/Body/ItemSpike" unique_id=1410617285]
 custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
-text = "Bomb Up"
+text = "Spike Bomb"
 
-[node name="DescLabel" type="Label" parent="Root/Center/Window/Body/ItemBombUp" unique_id=415751864]
+[node name="DescLabel" type="Label" parent="Root/Center/Window/Body/ItemSpike" unique_id=415751864]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"HintLabel"
-text = "+1 bomb at a time"
+text = "Piercing blast  •  Unlocks at LVL 2"
 
-[node name="BuyButton" type="Button" parent="Root/Center/Window/Body/ItemBombUp" unique_id=1329541788]
+[node name="BuyButton" type="Button" parent="Root/Center/Window/Body/ItemSpike" unique_id=1329541788]
 custom_minimum_size = Vector2(150, 40)
 layout_mode = 2
 size_flags_vertical = 4
-text = "50"
+text = "35"
 alignment = 0
 
 [node name="Rule2" type="HSeparator" parent="Root/Center/Window/Body" unique_id=1234548225]
 layout_mode = 2
 
-[node name="ItemFlameUp" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=315752840]
+[node name="ItemFrost" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=315752840]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemFlameUp" unique_id=1201322540]
+[node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemFrost" unique_id=1201322540]
 texture_filter = 1
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 size_flags_vertical = 4
-texture = ExtResource("5_cnrif")
+texture = ExtResource("7_jbcqd")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="NameLabel" type="Label" parent="Root/Center/Window/Body/ItemFlameUp" unique_id=2118035731]
+[node name="NameLabel" type="Label" parent="Root/Center/Window/Body/ItemFrost" unique_id=2118035731]
 custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
-text = "Flame Up"
+text = "Frost Bomb"
 
-[node name="DescLabel" type="Label" parent="Root/Center/Window/Body/ItemFlameUp" unique_id=293994940]
+[node name="DescLabel" type="Label" parent="Root/Center/Window/Body/ItemFrost" unique_id=293994940]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"HintLabel"
-text = "+1 blast range"
+text = "Chills & slows enemies  •  Unlocks at LVL 3"
 
-[node name="BuyButton" type="Button" parent="Root/Center/Window/Body/ItemFlameUp" unique_id=543744503]
-custom_minimum_size = Vector2(150, 40)
-layout_mode = 2
-size_flags_vertical = 4
-text = "50"
-alignment = 0
-
-[node name="Rule3" type="HSeparator" parent="Root/Center/Window/Body" unique_id=751876414]
-layout_mode = 2
-
-[node name="ItemSpeed" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=488311090]
-custom_minimum_size = Vector2(0, 46)
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemSpeed" unique_id=1112512297]
-texture_filter = 1
-custom_minimum_size = Vector2(34, 34)
-layout_mode = 2
-size_flags_vertical = 4
-texture = ExtResource("6_i7m7j")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="NameLabel" type="Label" parent="Root/Center/Window/Body/ItemSpeed" unique_id=496702501]
-custom_minimum_size = Vector2(150, 0)
-layout_mode = 2
-text = "Speed Boots"
-
-[node name="DescLabel" type="Label" parent="Root/Center/Window/Body/ItemSpeed" unique_id=1222649867]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = &"HintLabel"
-text = "+25 move speed"
-
-[node name="BuyButton" type="Button" parent="Root/Center/Window/Body/ItemSpeed" unique_id=1174579065]
+[node name="BuyButton" type="Button" parent="Root/Center/Window/Body/ItemFrost" unique_id=543744503]
 custom_minimum_size = Vector2(150, 40)
 layout_mode = 2
 size_flags_vertical = 4
 text = "45"
 alignment = 0
 
-[node name="Rule4" type="HSeparator" parent="Root/Center/Window/Body" unique_id=889594770]
+[node name="Rule3" type="HSeparator" parent="Root/Center/Window/Body" unique_id=751876414]
 layout_mode = 2
 
-[node name="ItemResupply" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=1787407727]
+[node name="ItemNapalm" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=488311090]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemResupply" unique_id=204745263]
+[node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemNapalm" unique_id=1112512297]
 texture_filter = 1
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 size_flags_vertical = 4
-texture = ExtResource("7_5kgkj")
+texture = ExtResource("8_cnrif")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="NameLabel" type="Label" parent="Root/Center/Window/Body/ItemResupply" unique_id=1499685081]
+[node name="NameLabel" type="Label" parent="Root/Center/Window/Body/ItemNapalm" unique_id=496702501]
 custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
-text = "Resupply"
+text = "Napalm Bomb"
 
-[node name="DescLabel" type="Label" parent="Root/Center/Window/Body/ItemResupply" unique_id=399182200]
+[node name="DescLabel" type="Label" parent="Root/Center/Window/Body/ItemNapalm" unique_id=1222649867]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"HintLabel"
-text = "+3 ammo per special bomb, +50% nuke"
+text = "Lingering fire zone  •  Unlocks at LVL 4"
 
-[node name="BuyButton" type="Button" parent="Root/Center/Window/Body/ItemResupply" unique_id=1450154810]
+[node name="BuyButton" type="Button" parent="Root/Center/Window/Body/ItemNapalm" unique_id=1174579065]
 custom_minimum_size = Vector2(150, 40)
 layout_mode = 2
 size_flags_vertical = 4
-text = "35"
+text = "55"
+alignment = 0
+
+[node name="Rule4" type="HSeparator" parent="Root/Center/Window/Body" unique_id=889594770]
+layout_mode = 2
+
+[node name="ItemRemote" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=1787407727]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemRemote" unique_id=204745263]
+texture_filter = 1
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("9_i7m7j")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="Root/Center/Window/Body/ItemRemote" unique_id=1499685081]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "Remote C4"
+
+[node name="DescLabel" type="Label" parent="Root/Center/Window/Body/ItemRemote" unique_id=399182200]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"HintLabel"
+text = "Manual detonation  •  Unlocks at LVL 5"
+
+[node name="BuyButton" type="Button" parent="Root/Center/Window/Body/ItemRemote" unique_id=1450154810]
+custom_minimum_size = Vector2(150, 40)
+layout_mode = 2
+size_flags_vertical = 4
+text = "60"
 alignment = 0
 
 [node name="FooterRule" type="HSeparator" parent="Root/Center/Window/Body" unique_id=200665186]
