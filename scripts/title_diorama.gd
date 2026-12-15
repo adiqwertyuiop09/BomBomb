@@ -301,7 +301,15 @@ func _spawn_actors() -> void:
 	_lead_dist = 5.5  # start near the end of the far row so everyone is on screen
 
 
+func preview_skin(skin_id: String) -> void:
+	_apply_survivor_skin(skin_id)
+
+
 func _on_skin_changed(skin_id: String) -> void:
+	_apply_survivor_skin(skin_id)
+
+
+func _apply_survivor_skin(skin_id: String) -> void:
 	if _actors.is_empty():
 		return
 	var sprite := _actors[0].get("sprite") as AnimatedSprite3D

@@ -13,6 +13,10 @@ const BOMB_NAMES: Array[String] = [
 ]
 const TOAST_TARGET_Y: float = 68.0
 const TOAST_START_Y: float = 54.0
+const BILL_TOAST_TARGET_Y: float = 54.0
+const BILL_TOAST_START_Y: float = 42.0
+const WAVE_BANNER_TARGET_Y: float = 108.0
+const WAVE_BANNER_START_Y: float = 98.0
 
 @export var initial_stage_seconds: int = 150
 @export var countdown_enabled: bool = true
@@ -41,6 +45,10 @@ var _toast_title: Label = null
 var _toast_subtitle: Label = null
 var _toast_tween: Tween = null
 var _slot_pulse_tweens: Dictionary = {}
+var _last_displayed_bills: int = -1
+var _bills_pulse_tween: Tween = null
+var _bill_toast_tween: Tween = null
+var _wave_banner_tween: Tween = null
 
 @onready var overlay: Control = $Overlay
 @onready var survivor_icon: TextureRect = $Overlay/TopBar/TopRow/LeftGroup/PortraitFrame/SurvivorIcon
@@ -65,6 +73,12 @@ var _slot_pulse_tweens: Dictionary = {}
 @onready var boss_name_label: Label = $Overlay/BossBarPanel/BossVBox/HeaderRow/BossNameLabel
 @onready var boss_hp_label: Label = $Overlay/BossBarPanel/BossVBox/HeaderRow/BossHPLabel
 @onready var boss_hp_bar: ProgressBar = $Overlay/BossBarPanel/BossVBox/BossHPBar
+@onready var bill_toast: PanelContainer = $BillToastLayer/BillToast
+@onready var bill_toast_title: Label = $BillToastLayer/BillToast/Content/TextCol/TitleLabel
+@onready var bill_toast_subtitle: Label = $BillToastLayer/BillToast/Content/TextCol/SubtitleLabel
+@onready var wave_banner: PanelContainer = $Overlay/WaveBanner
+@onready var wave_banner_title: Label = $Overlay/WaveBanner/BannerVBox/TitleLabel
+@onready var wave_banner_subtitle: Label = $Overlay/WaveBanner/BannerVBox/SubtitleLabel
 
 
 func show_boss_bar(boss_title: String, current_hp: int, max_hp: int) -> void:
@@ -263,10 +277,104 @@ func update_coins(amount: int) -> void:
 
 
 func update_dollar_bills(amount: int) -> void:
+	var safe_amount: int = maxi(0, amount)
+	var is_endless: bool = (GameState.game_mode == GameState.GameMode.ENDLESS)
 	if bills_badge != null:
-		bills_badge.visible = (GameState.game_mode == GameState.GameMode.ENDLESS)
+		bills_badge.visible = is_endless
 	if bills_label != null:
-		bills_label.text = str(maxi(0, amount))
+		if is_endless and GameState.endless_bills_earned_this_run > 0:
+			bills_label.text = "%d (+%d)" % [GameState.dollar_bills, GameState.endless_bills_earned_this_run]
+		else:
+			bills_label.text = "%d" % GameState.dollar_bills
+	if _last_displayed_bills >= 0 and safe_amount > _last_displayed_bills:
+		_pulse_bills_badge()
+	_last_displayed_bills = safe_amount
+
+
+func _pulse_bills_badge() -> void:
+	if bills_badge == null or not bills_badge.visible:
+		return
+	if _bills_pulse_tween != null and _bills_pulse_tween.is_valid():
+		_bills_pulse_tween.kill()
+	var badge_size: Vector2 = bills_badge.size if bills_badge.size.x > 0.0 else bills_badge.get_combined_minimum_size()
+	bills_badge.pivot_offset = badge_size * 0.5
+	bills_badge.scale = Vector2.ONE
+	bills_badge.modulate = Color.WHITE
+	var tw: Tween = bills_badge.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(bills_badge, "scale", Vector2(1.16, 1.16), 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(bills_badge, "modulate", Color(0.85, 1.85, 1.15, 1.0), 0.14)
+	tw.tween_property(bills_badge, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(bills_badge, "modulate", Color.WHITE, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_bills_pulse_tween = tw
+
+
+func show_bill_gain_toast(amount: int, subtitle: String = "") -> void:
+	if bill_toast == null or amount <= 0:
+		return
+	if bill_toast_title != null:
+		bill_toast_title.text = "+1 BILL!" if amount == 1 else "+%d BILLS!" % amount
+	if bill_toast_subtitle != null:
+		bill_toast_subtitle.text = subtitle
+		bill_toast_subtitle.visible = not subtitle.is_empty()
+
+	if _bill_toast_tween != null and _bill_toast_tween.is_valid():
+		_bill_toast_tween.kill()
+
+	bill_toast.offset_left = -20.0
+	bill_toast.offset_right = -20.0
+	bill_toast.offset_top = BILL_TOAST_START_Y
+	bill_toast.offset_bottom = BILL_TOAST_START_Y
+	bill_toast.modulate.a = 0.0
+	bill_toast.visible = true
+
+	var tw: Tween = bill_toast.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(bill_toast, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(bill_toast, "offset_top", BILL_TOAST_TARGET_Y, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(bill_toast, "offset_bottom", BILL_TOAST_TARGET_Y, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.0)
+	tw.tween_property(bill_toast, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(bill_toast.hide)
+	_bill_toast_tween = tw
+
+
+func show_wave_banner(title: String, subtitle: String = "") -> void:
+	if wave_banner == null or title.is_empty():
+		return
+	if wave_banner_title != null:
+		wave_banner_title.text = title
+	if wave_banner_subtitle != null:
+		wave_banner_subtitle.text = subtitle
+		wave_banner_subtitle.visible = not subtitle.is_empty()
+
+	var style := wave_banner.get_theme_stylebox("panel") as StyleBoxFlat
+	if style != null:
+		if title.contains("BOSS"):
+			style.border_color = Color("#e64855")
+		elif title.contains("CYCLE"):
+			style.border_color = Color("#4cc9f0")
+		else:
+			style.border_color = Color("#f5bd33")
+
+	if _wave_banner_tween != null and _wave_banner_tween.is_valid():
+		_wave_banner_tween.kill()
+
+	wave_banner.offset_left = 0.0
+	wave_banner.offset_right = 0.0
+	wave_banner.offset_top = WAVE_BANNER_START_Y
+	wave_banner.offset_bottom = WAVE_BANNER_START_Y
+	wave_banner.modulate.a = 0.0
+	wave_banner.visible = true
+
+	var tw: Tween = wave_banner.create_tween()
+	tw.tween_property(wave_banner, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(wave_banner, "offset_top", WAVE_BANNER_TARGET_Y, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(wave_banner, "offset_bottom", WAVE_BANNER_TARGET_Y, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.63)
+	tw.tween_property(wave_banner, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(wave_banner.hide)
+	_wave_banner_tween = tw
 
 
 func update_bomb_stats(max_bombs: int = 1, blast_range: int = 2) -> void:
@@ -327,6 +435,7 @@ func _on_bomb_slot_depleted(slot_num: int) -> void:
 
 
 func _on_run_reset() -> void:
+	_last_displayed_bills = -1
 	select_bomb_slot(0)
 	sync_from_game_state()
 
@@ -576,6 +685,13 @@ func _clear_unlock_feedback() -> void:
 	if _unlock_toast != null:
 		_unlock_toast.visible = false
 		_unlock_toast.modulate.a = 0.0
+
+	if _wave_banner_tween != null and _wave_banner_tween.is_valid():
+		_wave_banner_tween.kill()
+	_wave_banner_tween = null
+	if wave_banner != null:
+		wave_banner.visible = false
+		wave_banner.modulate.a = 0.0
 
 	for tw in _slot_pulse_tweens.values():
 		if tw is Tween and (tw as Tween).is_valid():

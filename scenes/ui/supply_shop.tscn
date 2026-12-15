@@ -2,12 +2,30 @@
 
 [ext_resource type="Script" uid="uid://d27xbr84n4ss7" path="res://scripts/supply_shop.gd" id="1_h4jha"]
 [ext_resource type="Texture2D" uid="uid://di8c7rnpeiqds" path="res://assets/sprites/icon_coin.png" id="2_lglv1"]
+[ext_resource type="Texture2D" uid="uid://x1tnlwfc0iry" path="res://assets/sprites/icon_dollar_bill.png" id="3_jbcqd"]
 [ext_resource type="Texture2D" uid="uid://dfrgph3n0ipmn" path="res://assets/sprites/shop_medkit.png" id="3_xi16m"]
 [ext_resource type="Texture2D" uid="uid://cqew1xhyxmffh" path="res://assets/sprites/pickup_bomb_up.png" id="4_jbcqd"]
 [ext_resource type="Texture2D" uid="uid://c0px1o6afktdk" path="res://assets/sprites/pickup_flame_up.png" id="5_cnrif"]
 [ext_resource type="Texture2D" uid="uid://0um8obqxnjq1" path="res://assets/sprites/pickup_speed_boots.png" id="6_i7m7j"]
 [ext_resource type="Texture2D" uid="uid://6a3us11vw6c" path="res://assets/sprites/shop_resupply.png" id="7_5kgkj"]
-[ext_resource type="Theme" path="res://resources/ui/bombomb_theme.tres" id="8_theme"]
+[ext_resource type="Theme" uid="uid://rqj7pumrhv34" path="res://resources/ui/bombomb_theme.tres" id="8_theme"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cnrif"]
+content_margin_left = 8.0
+content_margin_top = 3.0
+content_margin_right = 8.0
+content_margin_bottom = 3.0
+bg_color = Color(0.0627451, 0.14117648, 0.101960786, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.21960784, 0.7176471, 0.39215687, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+anti_aliasing = false
 
 [node name="SupplyShop" type="CanvasLayer" unique_id=1902081629]
 process_mode = 3
@@ -57,7 +75,7 @@ theme_override_constants/separation = 10
 [node name="HeaderText" type="VBoxContainer" parent="Root/Center/Window/Body/Header" unique_id=1885206596]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 0
+theme_override_constants/separation = 4
 
 [node name="HeaderTitle" type="Label" parent="Root/Center/Window/Body/Header/HeaderText" unique_id=841524035]
 layout_mode = 2
@@ -68,6 +86,42 @@ text = "STAGE 2 CLEARED"
 layout_mode = 2
 theme_type_variation = &"HintLabel"
 text = "SUPPLY SHOP"
+
+[node name="EndlessStatusRow" type="HBoxContainer" parent="Root/Center/Window/Body/Header/HeaderText" unique_id=1965426670]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BillsPill" type="PanelContainer" parent="Root/Center/Window/Body/Header/HeaderText/EndlessStatusRow" unique_id=1630593621]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_cnrif")
+
+[node name="PillRow" type="HBoxContainer" parent="Root/Center/Window/Body/Header/HeaderText/EndlessStatusRow/BillsPill" unique_id=423839811]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BillIcon" type="TextureRect" parent="Root/Center/Window/Body/Header/HeaderText/EndlessStatusRow/BillsPill/PillRow" unique_id=1145788097]
+texture_filter = 1
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_jbcqd")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BillsLabel" type="Label" parent="Root/Center/Window/Body/Header/HeaderText/EndlessStatusRow/BillsPill/PillRow" unique_id=71079643]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49019608, 0.8784314, 0.56078434, 1)
+theme_override_font_sizes/font_size = 12
+text = "+1 BILL EARNED  •  WALLET: 0"
+
+[node name="BossWarningLabel" type="Label" parent="Root/Center/Window/Body/Header/HeaderText/EndlessStatusRow" unique_id=188751289]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.7176471, 0.011764706, 1)
+theme_override_font_sizes/font_size = 12
+text = "NEXT: BOSS ON FLOOR 5"
 
 [node name="CoinsBadge" type="HBoxContainer" parent="Root/Center/Window/Body/Header" unique_id=54272999]
 layout_mode = 2

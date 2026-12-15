@@ -319,6 +319,61 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 corner_detail = 6
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_o6xly"]
+content_margin_left = 18.0
+content_margin_top = 6.0
+content_margin_right = 18.0
+content_margin_bottom = 6.0
+bg_color = Color(0.07450981, 0.105882354, 0.14509805, 0.92156863)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9607843, 0.7411765, 0.2, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="LabelSettings" id="LabelSettings_we3sy"]
+font_color = Color(1, 0.81960785, 0.36078432, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_65nxt"]
+font_size = 11
+font_color = Color(0.79607844, 0.8352941, 0.88235295, 1)
+outline_size = 1
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_el1dq"]
+content_margin_left = 12.0
+content_margin_top = 7.0
+content_margin_right = 12.0
+content_margin_bottom = 7.0
+bg_color = Color(0.0627451, 0.12941177, 0.09803922, 0.9490196)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.21960784, 0.7176471, 0.39215687, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="LabelSettings" id="LabelSettings_gmc6u"]
+font_size = 15
+font_color = Color(0.49019608, 0.8784314, 0.56078434, 1)
+outline_size = 2
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_1e6lo"]
+font_size = 11
+font_color = Color(0.8509804, 0.9607843, 0.8784314, 1)
+outline_size = 1
+outline_color = Color(0.03529412, 0.050980393, 0.07058824, 1)
+
 [node name="HUD" type="CanvasLayer" unique_id=2041625178]
 layer = 10
 script = ExtResource("1_4jqwt")
@@ -756,3 +811,80 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(1, 1, 1, 0)
+
+[node name="WaveBanner" type="PanelContainer" parent="Overlay" unique_id=289310699]
+visible = false
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 108.0
+offset_bottom = 108.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_o6xly")
+
+[node name="BannerVBox" type="VBoxContainer" parent="Overlay/WaveBanner" unique_id=1029372661]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 1
+
+[node name="TitleLabel" type="Label" parent="Overlay/WaveBanner/BannerVBox" unique_id=265948634]
+layout_mode = 2
+text = "FLOOR 1"
+label_settings = SubResource("LabelSettings_we3sy")
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="Overlay/WaveBanner/BannerVBox" unique_id=1662631668]
+visible = false
+layout_mode = 2
+label_settings = SubResource("LabelSettings_65nxt")
+horizontal_alignment = 1
+
+[node name="BillToastLayer" type="CanvasLayer" parent="." unique_id=1327996399]
+process_mode = 3
+layer = 25
+
+[node name="BillToast" type="PanelContainer" parent="BillToastLayer" unique_id=1910450609]
+process_mode = 3
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -20.0
+offset_top = 54.0
+offset_right = -20.0
+offset_bottom = 54.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_el1dq")
+
+[node name="Content" type="HBoxContainer" parent="BillToastLayer/BillToast" unique_id=753293027]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="BillIcon" type="TextureRect" parent="BillToastLayer/BillToast/Content" unique_id=1253544565]
+texture_filter = 1
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("6_0h1do")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TextCol" type="VBoxContainer" parent="BillToastLayer/BillToast/Content" unique_id=1390812759]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 1
+
+[node name="TitleLabel" type="Label" parent="BillToastLayer/BillToast/Content/TextCol" unique_id=1857739431]
+layout_mode = 2
+text = "+1 BILL!"
+label_settings = SubResource("LabelSettings_gmc6u")
+
+[node name="SubtitleLabel" type="Label" parent="BillToastLayer/BillToast/Content/TextCol" unique_id=938880558]
+layout_mode = 2
+text = "FLOOR 1 CLEARED"
+label_settings = SubResource("LabelSettings_1e6lo")

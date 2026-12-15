@@ -2,8 +2,9 @@
 
 [ext_resource type="Script" uid="uid://5w5cvnjvlc0c" path="res://scripts/victory.gd" id="1_3s4kw"]
 [ext_resource type="Texture2D" uid="uid://di8c7rnpeiqds" path="res://assets/sprites/icon_coin.png" id="2_humpp"]
-[ext_resource type="Theme" path="res://resources/ui/bombomb_theme.tres" id="3_theme"]
-[ext_resource type="Script" path="res://scripts/title_logo.gd" id="4_logo"]
+[ext_resource type="Theme" uid="uid://rqj7pumrhv34" path="res://resources/ui/bombomb_theme.tres" id="3_theme"]
+[ext_resource type="Script" uid="uid://61dda2moh54e" path="res://scripts/title_logo.gd" id="4_logo"]
+[ext_resource type="Texture2D" uid="uid://x1tnlwfc0iry" path="res://assets/sprites/icon_dollar_bill.png" id="5_sxxsh"]
 
 [sub_resource type="Gradient" id="Gradient_shade"]
 offsets = PackedFloat32Array(0, 0.4, 0.7)
@@ -161,6 +162,36 @@ stretch_mode = 5
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 text = "450"
+
+[node name="BillsGap" type="Control" parent="Root/Layout/Column" unique_id=1508182143]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BillsRow" type="HBoxContainer" parent="Root/Layout/Column" unique_id=1263765379]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BillIcon" type="TextureRect" parent="Root/Layout/Column/BillsRow" unique_id=15680243]
+texture_filter = 1
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("5_sxxsh")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BillsLabel" type="Label" parent="Root/Layout/Column/BillsRow" unique_id=701423190]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+theme_override_colors/font_color = Color(0.49019608, 0.8784314, 0.56078434, 1)
+text = "+0 BILLS  •  WALLET: 0"
+
+[node name="MilestoneLabel" type="Label" parent="Root/Layout/Column/BillsRow" unique_id=584481594]
+visible = false
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+text = "FIRST-CLEAR MILESTONE!"
 
 [node name="ButtonsGap" type="Control" parent="Root/Layout/Column" unique_id=412585896]
 custom_minimum_size = Vector2(0, 28)

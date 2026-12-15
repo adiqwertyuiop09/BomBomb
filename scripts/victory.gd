@@ -13,6 +13,8 @@ signal main_menu_requested
 @onready var time_value_label: Label = $Root/Layout/Column/Results/TimeStat/TimeValue
 @onready var level_value_label: Label = $Root/Layout/Column/Results/LevelStat/LevelValue
 @onready var coins_value_label: Label = $Root/Layout/Column/Results/CoinsStat/CoinValueGroup/CoinsValue
+@onready var bills_label: Label = $Root/Layout/Column/BillsRow/BillsLabel
+@onready var milestone_label: Label = $Root/Layout/Column/BillsRow/MilestoneLabel
 @onready var play_again_button: Button = $Root/Layout/Column/ButtonsBox/PlayAgainButton
 @onready var main_menu_button: Button = $Root/Layout/Column/ButtonsBox/MainMenuButton
 
@@ -35,6 +37,11 @@ func show_victory(total_time_sec: float, final_level: int, coins_collected: int,
 	time_value_label.text = "%02d:%02d" % [mins, secs]
 	level_value_label.text = str(maxi(1, final_level))
 	coins_value_label.text = str(maxi(0, coins_collected))
+
+	var earned_bills: int = maxi(0, GameState.campaign_bills_earned_this_run)
+	var bill_word: String = "BILL" if earned_bills == 1 else "BILLS"
+	bills_label.text = "+%d %s  •  WALLET: %d" % [earned_bills, bill_word, GameState.dollar_bills]
+	milestone_label.visible = earned_bills > 0
 
 	visible = true
 	MenuFocus.chain(_menu_buttons())

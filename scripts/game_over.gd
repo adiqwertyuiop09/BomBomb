@@ -18,10 +18,12 @@ const REASON_TEXT: Dictionary = {
 
 @onready var title_label: Label = $Root/Layout/Column/TitleLabel
 @onready var reason_label: Label = $Root/Layout/Column/ReasonLabel
+@onready var new_best_badge: Label = $Root/Layout/Column/NewBestBadge
 @onready var stage_title_label: Label = $Root/Layout/Column/Stats/StageStat/StageTitle
 @onready var stage_value_label: Label = $Root/Layout/Column/Stats/StageStat/StageValue
 @onready var coins_value_label: Label = $Root/Layout/Column/Stats/CoinsStat/CoinValueGroup/CoinsValue
 @onready var bills_stat: VBoxContainer = $Root/Layout/Column/Stats/BillsStat
+@onready var bills_title_label: Label = $Root/Layout/Column/Stats/BillsStat/BillsTitle
 @onready var bills_value_label: Label = $Root/Layout/Column/Stats/BillsStat/BillValueGroup/BillsValue
 @onready var retry_stage_button: Button = $Root/Layout/Column/ButtonsBox/RetryStageButton
 @onready var new_run_button: Button = $Root/Layout/Column/ButtonsBox/NewRunButton
@@ -36,17 +38,25 @@ func _ready() -> void:
 	MenuFocus.follow_mouse(_menu_buttons())
 
 
-func show_game_over(stage_reached: int, coins_earned: int, reason_text: String = "DEFEATED IN THE ARENA", is_victory: bool = false) -> void:
+func show_game_over(stage_reached: int, coins_earned: int, reason_text: String = "DEFEATED IN THE ARENA", is_victory: bool = false, is_new_best: bool = false) -> void:
 	var is_endless: bool = (GameState.game_mode == GameState.GameMode.ENDLESS)
 	title_label.text = "ARENA CLEARED" if is_victory else "GAME OVER"
 	title_label.theme_type_variation = &"AccentTitleLabel" if is_victory else &"DangerTitleLabel"
 	reason_label.text = str(REASON_TEXT.get(reason_text, reason_text))
+	new_best_badge.visible = is_endless and is_new_best
 	stage_title_label.text = "FLOOR" if is_endless else "STAGE"
 	stage_value_label.text = str(maxi(1, stage_reached))
 	coins_value_label.text = str(maxi(0, coins_earned))
 
-	bills_stat.visible = is_endless
-	bills_value_label.text = str(maxi(0, GameState.endless_bills_earned_this_run))
+	bills_title_label.text = "RUN BILLS"
+	if is_endless:
+		bills_stat.visible = true
+		bills_value_label.text = "+%d  (WALLET: %d)" % [maxi(0, GameState.endless_bills_earned_this_run), GameState.dollar_bills]
+	elif GameState.campaign_bills_earned_this_run > 0:
+		bills_stat.visible = true
+		bills_value_label.text = "+%d  (WALLET: %d)" % [GameState.campaign_bills_earned_this_run, GameState.dollar_bills]
+	else:
+		bills_stat.visible = false
 
 	# After a win or in Endless mode there is no stage retry, so primary button leads.
 	var hide_retry: bool = is_victory or is_endless

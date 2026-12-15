@@ -150,6 +150,12 @@ func _generate_all_clips() -> void:
 		{"freq": 1174.66, "dur": 0.05, "wave": "square"},
 		{"freq": 1760.0, "dur": 0.11, "wave": "triangle"},
 	], 0.38)
+	_clips["bill_gain"] = _synth_notes([
+		{"freq": 1046.50, "dur": 0.045, "wave": "triangle"},
+		{"freq": 1318.51, "dur": 0.045, "wave": "triangle"},
+		{"freq": 1567.98, "dur": 0.055, "wave": "square"},
+		{"freq": 2093.00, "dur": 0.130, "wave": "triangle"},
+	], 0.38)
 	_clips["boss_telegraph"] = _synth_boss_alarm(0.32, 260.0, 390.0, 0.46)
 	_clips["ui_click"] = _synth_sweep(0.048, 760.0, 1080.0, 0.30, "square", 0.0)
 	_clips["victory"] = _synth_notes([

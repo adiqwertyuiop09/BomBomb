@@ -20,6 +20,9 @@ var _is_closing: bool = false
 var _next_checkpoint_stage: int = 1
 
 @onready var header_label: Label = $Root/Center/Window/Body/Header/HeaderText/HeaderTitle
+@onready var endless_status_row: HBoxContainer = $Root/Center/Window/Body/Header/HeaderText/EndlessStatusRow
+@onready var bills_label: Label = $Root/Center/Window/Body/Header/HeaderText/EndlessStatusRow/BillsPill/PillRow/BillsLabel
+@onready var boss_warning_label: Label = $Root/Center/Window/Body/Header/HeaderText/EndlessStatusRow/BossWarningLabel
 @onready var coins_label: Label = $Root/Center/Window/Body/Header/CoinsBadge/CoinsValue
 @onready var continue_button: Button = $Root/Center/Window/Body/Footer/ContinueButton
 
@@ -42,6 +45,7 @@ func _ready() -> void:
 	MenuFocus.chain(_focus_order())
 
 	GameState.coins_changed.connect(_on_state_changed_int)
+	GameState.dollar_bills_changed.connect(_on_state_changed_int)
 	GameState.hp_changed.connect(_on_state_changed_hp)
 	GameState.bomb_stats_changed.connect(_on_state_changed_bombs)
 	GameState.move_speed_changed.connect(_on_state_changed_float)
@@ -62,6 +66,11 @@ func open_shop(cleared_stage: int) -> void:
 	_next_checkpoint_stage = (cleared_stage + 1) if is_endless else mini(cleared_stage + 1, GameState.MAX_STAGE)
 	header_label.text = ("FLOOR %d CLEARED" if is_endless else "STAGE %d CLEARED") % cleared_stage
 	continue_button.text = "NEXT FLOOR" if is_endless else "NEXT STAGE"
+	endless_status_row.visible = is_endless
+	var next_is_boss: bool = is_endless and ((cleared_stage + 1) % 5 == 0)
+	boss_warning_label.visible = next_is_boss
+	if next_is_boss:
+		boss_warning_label.text = "NEXT: BOSS ON FLOOR %d" % (cleared_stage + 1)
 	refresh_shop_ui()
 	visible = true
 	# NEXT STAGE first, so mashing ENTER after a stage never spends coins.
@@ -79,6 +88,7 @@ func _is_in_open_cooldown() -> bool:
 
 func refresh_shop_ui() -> void:
 	coins_label.text = str(GameState.coins)
+	bills_label.text = "+1 BILL EARNED  •  WALLET: %d" % GameState.dollar_bills
 
 	var hp_full: bool = GameState.hp >= GameState.max_hp
 	_set_price(btn_medkit, COST_MEDKIT, "FULL" if hp_full else "")

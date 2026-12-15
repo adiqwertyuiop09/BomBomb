@@ -25,6 +25,7 @@ var zombies_remaining: int = 0
 var active_boss: Boss = null
 var _summoned_minions: Array[Zombie] = []
 var _planted_bombs: Dictionary = {}
+var _active_bill_popups: Array[Node2D] = []
 var _is_game_over: bool = false
 var _is_transitioning: bool = false
 var _is_shop_open: bool = false
@@ -173,6 +174,16 @@ func start_stage(stage_num: int) -> void:
 		hud.sync_from_game_state()
 		hud.set_zombie_count(zombies_remaining)
 		hud.reset_stage_timer(STAGE_TIME_SECONDS)
+		if GameState.game_mode == GameState.GameMode.ENDLESS:
+			var cycle: int = floori(float(maxi(1, stage_num) - 1) / 10.0)
+			if stage_num % 10 == 5:
+				hud.show_wave_banner("FLOOR %d • BOSS WAVE" % stage_num, "JUGGERNAUT INCOMING")
+			elif stage_num % 10 == 0:
+				hud.show_wave_banner("FLOOR %d • BOSS WAVE" % stage_num, "ABOMINATION KING INCOMING")
+			elif stage_num > 1 and stage_num % 10 == 1:
+				hud.show_wave_banner("FLOOR %d • CYCLE %d" % [stage_num, cycle + 1], "ENEMIES EMPOWERED")
+			else:
+				hud.show_wave_banner("FLOOR %d" % stage_num)
 
 
 func _brick_ratio_for_stage(stage_num: int) -> float:
@@ -432,6 +443,9 @@ func _on_boss_died(boss: Boss) -> void:
 
 	if GameState.game_mode == GameState.GameMode.ENDLESS:
 		GameState.add_dollar_bills(3, true)
+		SfxManager.play("bill_gain")
+		if hud != null:
+			hud.show_bill_gain_toast(3, "BOSS BOUNTY")
 		_show_bills_popup(popup_pos, "+3 BILLS!")
 		zombies_remaining = maxi(0, zombies_remaining - 1)
 		if hud != null:
@@ -445,6 +459,9 @@ func _on_boss_died(boss: Boss) -> void:
 		if not GameState.campaign_juggernaut_bill_claimed:
 			GameState.campaign_juggernaut_bill_claimed = true
 			GameState.add_dollar_bills(3, false)
+			SfxManager.play("bill_gain")
+			if hud != null:
+				hud.show_bill_gain_toast(3, "FIRST BOSS MILESTONE")
 			_show_bills_popup(popup_pos, "+3 BILLS!")
 
 	# Defeating the Stage 10 Abomination King wins the entire campaign!
@@ -452,6 +469,9 @@ func _on_boss_died(boss: Boss) -> void:
 		if not GameState.campaign_king_bill_claimed:
 			GameState.campaign_king_bill_claimed = true
 			GameState.add_dollar_bills(7, false)
+			SfxManager.play("bill_gain")
+			if hud != null:
+				hud.show_bill_gain_toast(7, "FINAL BOSS MILESTONE")
 		_handle_campaign_victory(boss)
 		return
 
@@ -482,6 +502,7 @@ func _show_bills_popup(world_pos: Vector2, text: String) -> void:
 
 	holder.add_child(lbl)
 	add_child(holder)
+	_active_bill_popups.append(holder)
 
 	holder.scale = Vector2(0.75, 0.75)
 	var pop_tw: Tween = holder.create_tween()
@@ -492,7 +513,13 @@ func _show_bills_popup(world_pos: Vector2, text: String) -> void:
 	move_tw.set_parallel(true)
 	move_tw.tween_property(holder, "position:y", holder.position.y - 38.0, 1.35)
 	move_tw.tween_property(holder, "modulate:a", 0.0, 0.45).set_delay(0.90)
-	move_tw.chain().tween_callback(holder.queue_free)
+	move_tw.chain().tween_callback(_free_bill_popup.bind(holder))
+
+
+func _free_bill_popup(popup: Node2D) -> void:
+	_active_bill_popups.erase(popup)
+	if popup != null and is_instance_valid(popup):
+		popup.queue_free()
 
 
 func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
@@ -598,6 +625,9 @@ func _on_exit_portal_entered() -> void:
 	var cleared_stage: int = GameState.current_stage
 	if GameState.game_mode == GameState.GameMode.ENDLESS:
 		GameState.add_dollar_bills(1, true)
+		SfxManager.play("bill_gain")
+		if hud != null:
+			hud.show_bill_gain_toast(1, "FLOOR %d CLEARED" % cleared_stage)
 		GameState.record_endless_floor_cleared(cleared_stage)
 		var next_floor: int = cleared_stage + 1
 		if cleared_stage % 2 == 0 and supply_shop != null:
@@ -816,6 +846,10 @@ func _clear_dynamic_entities() -> void:
 	_planted_bombs.clear()
 	_summoned_minions.clear()
 	active_boss = null
+	for popup in _active_bill_popups:
+		if popup != null and is_instance_valid(popup):
+			popup.queue_free()
+	_active_bill_popups.clear()
 	if entities_root != null:
 		for child in entities_root.get_children():
 			if child is Bomb:
@@ -862,9 +896,13 @@ func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, 
 	if _is_game_over or (not is_victory and _is_transitioning):
 		return
 	_is_game_over = true
+	var is_new_best: bool = false
 	if GameState.game_mode == GameState.GameMode.ENDLESS:
 		GameState.reset_powerups(false)
-		GameState.record_endless_floor_cleared(maxi(0, GameState.current_stage - 1))
+		var cleared_floors: int = maxi(0, GameState.current_stage - 1)
+		var prev_best: int = GameState.best_endless_floor
+		GameState.record_endless_floor_cleared(cleared_floors)
+		is_new_best = (cleared_floors > prev_best) or GameState.endless_new_best_this_run
 	elif not is_victory:
 		GameState.reset_powerups(true)
 	position = Vector2.ZERO
@@ -887,7 +925,7 @@ func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, 
 	SfxManager.play("victory" if is_victory else "game_over")
 
 	if game_over_overlay != null:
-		game_over_overlay.show_game_over(stage_reached, coins_earned, reason, is_victory)
+		game_over_overlay.show_game_over(stage_reached, coins_earned, reason, is_victory, is_new_best)
 
 
 func _on_retry_stage_requested() -> void:

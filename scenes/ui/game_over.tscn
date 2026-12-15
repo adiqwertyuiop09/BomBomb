@@ -78,6 +78,13 @@ layout_mode = 2
 theme_type_variation = &"HintLabel"
 text = "Out of hearts"
 
+[node name="NewBestBadge" type="Label" parent="Root/Layout/Column" unique_id=1775340943]
+visible = false
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+theme_override_font_sizes/font_size = 16
+text = "NEW BEST FLOOR!"
+
 [node name="StatsGap" type="Control" parent="Root/Layout/Column" unique_id=1078589648]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
@@ -136,7 +143,7 @@ theme_override_constants/separation = 0
 [node name="BillsTitle" type="Label" parent="Root/Layout/Column/Stats/BillsStat" unique_id=1956709089]
 layout_mode = 2
 theme_type_variation = &"HintLabel"
-text = "BILLS"
+text = "RUN BILLS"
 
 [node name="BillValueGroup" type="HBoxContainer" parent="Root/Layout/Column/Stats/BillsStat" unique_id=168660083]
 layout_mode = 2
@@ -154,6 +161,7 @@ stretch_mode = 5
 [node name="BillsValue" type="Label" parent="Root/Layout/Column/Stats/BillsStat/BillValueGroup" unique_id=286574540]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
+theme_override_colors/font_color = Color(0.49019608, 0.8784314, 0.56078434, 1)
 text = "0"
 
 [node name="ButtonsGap" type="Control" parent="Root/Layout/Column" unique_id=803528611]

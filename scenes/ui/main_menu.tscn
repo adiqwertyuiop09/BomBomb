@@ -173,7 +173,7 @@ mouse_filter = 2
 [node name="BestStageLabel" type="Label" parent="Layout/LeftColumn" unique_id=125076207]
 layout_mode = 2
 theme_type_variation = &"OverlayHintLabel"
-text = "BEST STAGE  0 / 10"
+text = "BEST STAGE 0 / 10   •   ENDLESS BEST 0   •   BILLS 0"
 
 [node name="HintsRow" type="HBoxContainer" parent="Layout" unique_id=1500000009]
 layout_mode = 2

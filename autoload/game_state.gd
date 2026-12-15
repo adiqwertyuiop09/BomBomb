@@ -55,6 +55,8 @@ var max_hp: int = DEFAULT_MAX_HP
 var total_run_time: float = 0.0
 var total_coins_collected: int = 0
 var endless_bills_earned_this_run: int = 0
+var campaign_bills_earned_this_run: int = 0
+var endless_new_best_this_run: bool = false
 var suppress_ultimate_gain: bool = false
 
 var dollar_bills: int = 0:
@@ -162,6 +164,8 @@ func reset_run() -> void:
 	coins = 0
 	total_coins_collected = 0
 	endless_bills_earned_this_run = 0
+	campaign_bills_earned_this_run = 0
+	endless_new_best_this_run = false
 	total_run_time = 0.0
 	hp = DEFAULT_MAX_HP
 	level = 1
@@ -198,6 +202,8 @@ func start_endless_run() -> void:
 	special_ammo = {2: 0, 3: 0, 4: 0, 5: 0}
 	ultimate_charge = 0.0
 	endless_bills_earned_this_run = 0
+	campaign_bills_earned_this_run = 0
+	endless_new_best_this_run = false
 
 	_emit_all_state_signals()
 	run_reset.emit()
@@ -223,6 +229,7 @@ func save_run(stage_override: int = -1) -> void:
 	cfg.set_value("checkpoint", "current_stage", stage_to_save)
 	cfg.set_value("checkpoint", "coins", coins)
 	cfg.set_value("checkpoint", "total_coins_collected", total_coins_collected)
+	cfg.set_value("checkpoint", "campaign_bills_earned_this_run", campaign_bills_earned_this_run)
 	cfg.set_value("checkpoint", "total_run_time", total_run_time)
 	cfg.set_value("checkpoint", "hp", hp)
 	cfg.set_value("checkpoint", "max_hp", max_hp)
@@ -267,6 +274,8 @@ func load_run() -> bool:
 	coins = maxi(0, int(cfg.get_value("checkpoint", "coins", 0)))
 	total_coins_collected = maxi(coins, int(cfg.get_value("checkpoint", "total_coins_collected", coins)))
 	endless_bills_earned_this_run = 0
+	campaign_bills_earned_this_run = maxi(0, int(cfg.get_value("checkpoint", "campaign_bills_earned_this_run", 0)))
+	endless_new_best_this_run = false
 	total_run_time = maxf(0.0, float(cfg.get_value("checkpoint", "total_run_time", 0.0)))
 	hp = clampi(int(cfg.get_value("checkpoint", "hp", max_hp)), 0, max_hp)
 	level = maxi(1, int(cfg.get_value("checkpoint", "level", 1)))
@@ -456,13 +465,28 @@ func add_dollar_bills(amount: int, count_toward_endless_run: bool = false) -> vo
 		return
 	if count_toward_endless_run:
 		endless_bills_earned_this_run += amount
+	elif game_mode == GameMode.CAMPAIGN:
+		campaign_bills_earned_this_run += amount
 	dollar_bills += amount
 	save_meta()
 
 
 func record_endless_floor_cleared(floor_num: int) -> void:
-	best_endless_floor = maxi(best_endless_floor, maxi(0, floor_num))
+	var safe_floor: int = maxi(0, floor_num)
+	if safe_floor > best_endless_floor:
+		best_endless_floor = safe_floor
+		endless_new_best_this_run = true
 	save_meta()
+
+
+func get_affordable_unowned_skin_count() -> int:
+	var count: int = 0
+	for skin in SkinCatalog.get_all_skins():
+		var skin_id: String = str(skin["id"])
+		var cost: int = int(skin["cost"])
+		if not is_skin_owned(skin_id) and dollar_bills >= cost:
+			count += 1
+	return count
 
 
 func is_skin_owned(skin_id: String) -> bool:

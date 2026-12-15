@@ -53,12 +53,12 @@ size_flags_horizontal = 3
 theme_type_variation = &"TitleLabel"
 text = "CHARACTER SKINS"
 
-[node name="CoinsBadge" type="HBoxContainer" parent="Root/Center/Window/Body/Header" unique_id=1865835261]
+[node name="BillsBadge" type="HBoxContainer" parent="Root/Center/Window/Body/Header" unique_id=1865835261]
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = 8
 
-[node name="CoinIcon" type="TextureRect" parent="Root/Center/Window/Body/Header/CoinsBadge" unique_id=47889811]
+[node name="BillIcon" type="TextureRect" parent="Root/Center/Window/Body/Header/BillsBadge" unique_id=47889811]
 texture_filter = 1
 custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
@@ -67,12 +67,12 @@ texture = ExtResource("3_jkap5")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="CoinsCaption" type="Label" parent="Root/Center/Window/Body/Header/CoinsBadge" unique_id=242974571]
+[node name="BillsCaption" type="Label" parent="Root/Center/Window/Body/Header/BillsBadge" unique_id=242974571]
 layout_mode = 2
 theme_type_variation = &"HintLabel"
 text = "BILLS"
 
-[node name="CoinsValue" type="Label" parent="Root/Center/Window/Body/Header/CoinsBadge" unique_id=1985102627]
+[node name="BillsValue" type="Label" parent="Root/Center/Window/Body/Header/BillsBadge" unique_id=1985102627]
 layout_mode = 2
 theme_type_variation = &"AccentHeadingLabel"
 text = "0"
@@ -85,6 +85,13 @@ layout_mode = 2
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 12
 columns = 2
+
+[node name="EarnHintLabel" type="Label" parent="Root/Center/Window/Body" unique_id=950610208]
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+theme_override_font_sizes/font_size = 12
+text = "EARN BILLS: ENDLESS FLOORS (+1)  •  ENDLESS BOSSES (+3)  •  CAMPAIGN BOSSES"
+horizontal_alignment = 1
 
 [node name="FooterRule" type="HSeparator" parent="Root/Center/Window/Body" unique_id=1478293355]
 layout_mode = 2

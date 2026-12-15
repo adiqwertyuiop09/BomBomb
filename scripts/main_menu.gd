@@ -13,6 +13,7 @@ const MAIN_GAME_SCENE: String = "res://scenes/main.tscn"
 @onready var settings_button: Button = $Layout/LeftColumn/ButtonsBox/SettingsButton
 @onready var quit_button: Button = $Layout/LeftColumn/ButtonsBox/QuitButton
 @onready var best_stage_label: Label = $Layout/LeftColumn/BestStageLabel
+@onready var title_diorama: TitleDiorama = $DioramaView/SubViewport/TitleDiorama
 @onready var tutorial_panel: TutorialPanel = $TutorialPanel
 @onready var settings_panel: SettingsPanel = $SettingsPanel
 @onready var skin_shop_panel: SkinShopPanel = $SkinShopPanel
@@ -35,13 +36,19 @@ func _ready() -> void:
 	if settings_panel != null:
 		settings_panel.closed.connect(_on_subpanel_closed.bind("settings"))
 	if skin_shop_panel != null:
+		skin_shop_panel.set_title_diorama(title_diorama)
 		skin_shop_panel.closed.connect(_on_subpanel_closed.bind("skins"))
+
+	if not GameState.dollar_bills_changed.is_connected(_on_dollar_bills_changed):
+		GameState.dollar_bills_changed.connect(_on_dollar_bills_changed)
+	if not GameState.skin_changed.is_connected(_on_skin_changed):
+		GameState.skin_changed.connect(_on_skin_changed)
 
 	refresh_menu_state()
 
 
 func refresh_menu_state() -> void:
-	best_stage_label.text = "BEST STAGE %d / 10   •   ENDLESS BEST %d" % [GameState.highest_stage_cleared, GameState.best_endless_floor]
+	_refresh_meta_indicators()
 
 	# With a save, CONTINUE is the main action and NEW GAME steps down to a
 	# regular button. Without one, PLAY is the main action.
@@ -60,6 +67,24 @@ func refresh_menu_state() -> void:
 
 	MenuFocus.chain(_menu_buttons())
 	(continue_button if has_save else new_game_button).grab_focus()
+
+
+func _refresh_meta_indicators() -> void:
+	best_stage_label.text = "BEST STAGE %d / 10   •   ENDLESS BEST %d   •   BILLS %d" % [
+		GameState.highest_stage_cleared,
+		GameState.best_endless_floor,
+		GameState.dollar_bills,
+	]
+	var affordable_count: int = GameState.get_affordable_unowned_skin_count()
+	skins_button.text = ("SKINS  (%d NEW)" % affordable_count) if affordable_count > 0 else "SKINS"
+
+
+func _on_dollar_bills_changed(_amount: int) -> void:
+	_refresh_meta_indicators()
+
+
+func _on_skin_changed(_skin_id: String) -> void:
+	_refresh_meta_indicators()
 
 
 func _menu_buttons() -> Array:
@@ -120,4 +145,5 @@ func _on_subpanel_closed(which: String) -> void:
 	elif which == "settings":
 		settings_button.grab_focus()
 	elif which == "skins":
+		_refresh_meta_indicators()
 		skins_button.grab_focus()
