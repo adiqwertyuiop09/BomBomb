@@ -15,11 +15,13 @@ const NUKE_HITBOX_SIZE := Vector2(44.0, 44.0)
 
 var bomb_type: int = GameState.BombType.CLASSIC
 var _is_tactical_nuke: bool = false
+var _suppress_ultimate_gain: bool = false
 var _player_immune: bool = false
 var _enemies_immune: bool = false
 var _damage_amount: int = 1
 var _elapsed: float = 0.0
 var _base_tint := Color.WHITE
+var _hit_ids: Dictionary = {}
 
 @onready var visuals_root: Node2D = $Visuals
 
@@ -34,7 +36,8 @@ func execute_blast(
 	arena: Arena,
 	planted_bombs: Dictionary,
 	bomb_type_id: int = GameState.BombType.CLASSIC,
-	entities_container: Node = null
+	entities_container: Node = null,
+	suppress_ult_gain: bool = false
 ) -> void:
 	if arena == null:
 		return
@@ -44,9 +47,11 @@ func execute_blast(
 
 	bomb_type = bomb_type_id
 	_is_tactical_nuke = false
+	_suppress_ultimate_gain = suppress_ult_gain
 	_player_immune = false
 	_enemies_immune = false
 	_damage_amount = 1
+	_hit_ids.clear()
 	_base_tint = _tint_for_bomb_type(bomb_type)
 
 	global_position = arena.grid_to_world(origin_cell)
@@ -82,7 +87,12 @@ func execute_blast(
 			)
 
 			if arena.is_cell_destructible(cell):
+				var prev_suppress: bool = GameState.suppress_ultimate_gain
+				if _suppress_ultimate_gain:
+					GameState.suppress_ultimate_gain = true
 				arena.destroy_brick_at(cell)
+				if _suppress_ultimate_gain:
+					GameState.suppress_ultimate_gain = prev_suppress
 				if not pierces_bricks:
 					_add_flame_segment(local_offset, TEX_END, rot, false, HITBOX_SIZE)
 					if bomb_type == GameState.BombType.NAPALM:
@@ -92,6 +102,8 @@ func execute_blast(
 			if planted_bombs.has(cell):
 				var other_bomb := planted_bombs[cell] as Bomb
 				if other_bomb != null and is_instance_valid(other_bomb):
+					if _suppress_ultimate_gain:
+						other_bomb.set_meta("suppress_ultimate_gain", true)
 					other_bomb.trigger_chain_detonation()
 
 			var next_cell: Vector2i = cell + dir
@@ -122,9 +134,11 @@ func execute_boss_shockwave(origin_cell: Vector2i, blast_range: int, arena: Aren
 		origin_cell = arena.get_nearest_walkable_cell(arena.grid_to_world(origin_cell))
 
 	_is_tactical_nuke = false
+	_suppress_ultimate_gain = false
 	_player_immune = false
 	_enemies_immune = true
 	_damage_amount = 1
+	_hit_ids.clear()
 	_base_tint = Color(1.32, 0.45, 1.38, 1.0)
 
 	global_position = arena.grid_to_world(origin_cell)
@@ -177,9 +191,11 @@ func execute_tactical_nuke(origin_cell: Vector2i, arena: Arena, planted_bombs: D
 		return
 
 	_is_tactical_nuke = true
+	_suppress_ultimate_gain = true
 	_player_immune = true
 	_enemies_immune = false
 	_damage_amount = 3
+	_hit_ids.clear()
 	duration = 0.55
 	active_damage_duration = 0.38
 	_base_tint = Color(1.25, 1.18, 0.85, 1.0)
@@ -194,13 +210,15 @@ func execute_tactical_nuke(origin_cell: Vector2i, arena: Arena, planted_bombs: D
 				continue
 
 			if arena.is_cell_destructible(cell):
+				var prev_suppress: bool = GameState.suppress_ultimate_gain
 				GameState.suppress_ultimate_gain = true
 				arena.destroy_brick_at(cell)
-				GameState.suppress_ultimate_gain = false
+				GameState.suppress_ultimate_gain = prev_suppress
 
 			if planted_bombs.has(cell):
 				var other_bomb := planted_bombs[cell] as Bomb
 				if other_bomb != null and is_instance_valid(other_bomb):
+					other_bomb.set_meta("suppress_ultimate_gain", true)
 					other_bomb.trigger_chain_detonation()
 
 			if arena.is_cell_indestructible(cell):
@@ -275,38 +293,48 @@ func _on_body_entered(body: Node2D) -> void:
 
 
 func _damage_body_if_applicable(body: Node2D) -> void:
-	if body == null:
+	if body == null or not is_instance_valid(body):
 		return
 	if _player_immune and body.is_in_group("player"):
 		return
 	if _enemies_immune and (body.is_in_group("zombies") or body.is_in_group("bosses")):
 		return
 
+	var body_id: int = body.get_instance_id()
+	if _hit_ids.has(body_id):
+		return
+
 	var is_frost_blast: bool = (bomb_type == GameState.BombType.FROST and not _is_tactical_nuke and not _enemies_immune)
+	var suppress_ult: bool = _is_tactical_nuke or _suppress_ultimate_gain
 
 	if body is Boss:
+		_hit_ids[body_id] = true
 		var boss := body as Boss
 		if is_frost_blast:
 			boss.apply_freeze(Boss.BOSS_FREEZE_MAX)
-		if _is_tactical_nuke:
+		var prev_suppress: bool = GameState.suppress_ultimate_gain
+		if suppress_ult:
 			GameState.suppress_ultimate_gain = true
 		boss.take_damage(_damage_amount, is_frost_blast)
-		if _is_tactical_nuke:
-			GameState.suppress_ultimate_gain = false
+		if suppress_ult:
+			GameState.suppress_ultimate_gain = prev_suppress
 		return
 
 	if body is Zombie:
+		_hit_ids[body_id] = true
 		var z := body as Zombie
 		if is_frost_blast:
 			z.apply_freeze(3.0)
-		if _is_tactical_nuke:
+		var prev_suppress: bool = GameState.suppress_ultimate_gain
+		if suppress_ult:
 			GameState.suppress_ultimate_gain = true
 		z.take_damage(_damage_amount, is_frost_blast)
-		if _is_tactical_nuke:
-			GameState.suppress_ultimate_gain = false
+		if suppress_ult:
+			GameState.suppress_ultimate_gain = prev_suppress
 		return
 
 	if body.has_method("take_damage"):
+		_hit_ids[body_id] = true
 		body.call("take_damage", _damage_amount)
 
 

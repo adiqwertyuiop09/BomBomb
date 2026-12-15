@@ -20,7 +20,6 @@ const TEX_EXPL_CENTER: Texture2D = preload("res://assets/sprites/explosion_cente
 const TEX_EXPL_BEAM: Texture2D = preload("res://assets/sprites/explosion_beam.png")
 const TEX_EXPL_END: Texture2D = preload("res://assets/sprites/explosion_end.png")
 
-const FRAMES_SURVIVOR: SpriteFrames = preload("res://resources/player/survivor_frames.tres")
 const FRAMES_SHAMBLER: SpriteFrames = preload("res://resources/zombies/shambler_frames.tres")
 const FRAMES_SPRINTER: SpriteFrames = preload("res://resources/zombies/sprinter_frames.tres")
 const FRAMES_VOLATILE: SpriteFrames = preload("res://resources/zombies/volatile_frames.tres")
@@ -79,6 +78,8 @@ func _ready() -> void:
 	_build_shadow_texture()
 	_spawn_actors()
 	_build_camera()
+	if not GameState.skin_changed.is_connected(_on_skin_changed):
+		GameState.skin_changed.connect(_on_skin_changed)
 
 
 func _process(delta: float) -> void:
@@ -291,13 +292,33 @@ func _build_shadow_texture() -> void:
 
 func _spawn_actors() -> void:
 	# gap = how far behind the survivor (in tiles) each pursuer runs.
-	_add_actor(FRAMES_SURVIVOR, 0.0, 0.0)
+	_add_actor(SkinCatalog.get_sprite_frames(GameState.equipped_skin), 0.0, 0.0)
 	_add_actor(FRAMES_SPRINTER, 1.5, 0.35)
 	_add_actor(FRAMES_SHAMBLER, 2.7, 0.15)
 	_add_actor(FRAMES_VOLATILE, 3.8, 0.2)
 	_add_actor(FRAMES_BRUTE, 5.0, 0.1)
 	_add_actor(FRAMES_JUGGERNAUT, 6.6, 0.05)
 	_lead_dist = 5.5  # start near the end of the far row so everyone is on screen
+
+
+func _on_skin_changed(skin_id: String) -> void:
+	if _actors.is_empty():
+		return
+	var sprite := _actors[0].get("sprite") as AnimatedSprite3D
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	var frames: SpriteFrames = SkinCatalog.get_sprite_frames(skin_id)
+	var prev_anim: StringName = sprite.animation
+	var prev_frame: int = sprite.frame
+	var prev_progress: float = sprite.frame_progress
+	sprite.sprite_frames = frames
+	var frame_tex: Texture2D = frames.get_frame_texture(&"idle", 0)
+	var frame_h: float = float(frame_tex.get_height()) if frame_tex != null else 64.0
+	sprite.offset = Vector2(0.0, frame_h * 0.5)
+	var target_anim: StringName = prev_anim if frames.has_animation(prev_anim) else &"idle"
+	sprite.play(target_anim)
+	if prev_anim == target_anim and prev_frame < frames.get_frame_count(target_anim):
+		sprite.set_frame_and_progress(prev_frame, prev_progress)
 
 
 func _add_actor(frames: SpriteFrames, gap: float, wobble: float) -> void:

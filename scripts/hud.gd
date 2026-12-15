@@ -43,6 +43,7 @@ var _toast_tween: Tween = null
 var _slot_pulse_tweens: Dictionary = {}
 
 @onready var overlay: Control = $Overlay
+@onready var survivor_icon: TextureRect = $Overlay/TopBar/TopRow/LeftGroup/PortraitFrame/SurvivorIcon
 @onready var hearts_row: HBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/HeartsRow
 @onready var level_box: VBoxContainer = $Overlay/TopBar/TopRow/LeftGroup/LevelBox
 @onready var level_label: Label = $Overlay/TopBar/TopRow/LeftGroup/LevelBox/LevelLabel
@@ -108,6 +109,7 @@ func _ready() -> void:
 	GameState.bomb_ammo_changed.connect(_on_bomb_ammo_changed)
 	GameState.bomb_slot_depleted.connect(_on_bomb_slot_depleted)
 	GameState.ultimate_charge_changed.connect(update_ultimate_charge)
+	GameState.skin_changed.connect(update_survivor_portrait)
 	GameState.run_reset.connect(_on_run_reset)
 
 	sync_from_game_state()
@@ -148,6 +150,7 @@ func sync_from_game_state() -> void:
 	update_coins(GameState.coins)
 	update_bomb_stats(GameState.max_bombs, GameState.blast_range)
 	update_ultimate_charge(GameState.ultimate_charge)
+	update_survivor_portrait(GameState.equipped_skin)
 	_refresh_slot_highlights()
 
 
@@ -195,6 +198,11 @@ func trigger_white_flash() -> void:
 	var tw: Tween = create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_property(screen_flash, "color:a", 0.0, 0.30)
+
+
+func update_survivor_portrait(skin_id: String = GameState.equipped_skin) -> void:
+	if survivor_icon != null:
+		survivor_icon.texture = SkinCatalog.get_portrait_texture(skin_id)
 
 
 func set_hp(current_hp: int) -> void:

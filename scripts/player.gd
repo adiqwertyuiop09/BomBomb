@@ -37,6 +37,8 @@ func _ready() -> void:
 	GameState.leveled_up.connect(_on_game_state_leveled_up)
 	GameState.bomb_slot_depleted.connect(_on_bomb_slot_depleted)
 	GameState.run_reset.connect(_on_run_reset)
+	GameState.skin_changed.connect(_on_game_state_skin_changed)
+	_apply_equipped_skin(GameState.equipped_skin)
 
 
 func _process(delta: float) -> void:
@@ -110,6 +112,7 @@ func prepare_for_stage(world_pos: Vector2) -> void:
 		bomb_slot_changed.emit(0)
 	if visual_sprite != null:
 		visual_sprite.modulate = Color.WHITE
+	_apply_equipped_skin(GameState.equipped_skin)
 
 
 func take_damage(amount: int = 1) -> void:
@@ -192,6 +195,24 @@ func _on_bomb_slot_depleted(slot_number: int) -> void:
 func _on_run_reset() -> void:
 	active_bomb_slot = 0
 	bomb_slot_changed.emit(0)
+
+
+func _apply_equipped_skin(skin_id: String = GameState.equipped_skin) -> void:
+	if visual_sprite == null:
+		return
+	var frames: SpriteFrames = SkinCatalog.get_sprite_frames(skin_id)
+	var prev_anim: StringName = visual_sprite.animation
+	var prev_frame: int = visual_sprite.frame
+	var prev_progress: float = visual_sprite.frame_progress
+	visual_sprite.sprite_frames = frames
+	var target_anim: StringName = prev_anim if frames.has_animation(prev_anim) else &"idle"
+	visual_sprite.play(target_anim)
+	if prev_anim == target_anim and prev_frame < frames.get_frame_count(target_anim):
+		visual_sprite.set_frame_and_progress(prev_frame, prev_progress)
+
+
+func _on_game_state_skin_changed(skin_id: String) -> void:
+	_apply_equipped_skin(skin_id)
 
 
 func _poll_action_inputs() -> void:

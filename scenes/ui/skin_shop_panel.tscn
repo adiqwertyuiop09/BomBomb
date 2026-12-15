@@ -1,0 +1,159 @@
+[gd_scene format=3 uid="uid://c8gya50empld8"]
+
+[ext_resource type="Script" uid="uid://bdd6wmvtovtw6" path="res://scripts/skin_shop_panel.gd" id="1_xrsed"]
+[ext_resource type="Theme" uid="uid://rqj7pumrhv34" path="res://resources/ui/bombomb_theme.tres" id="2_jkap5"]
+[ext_resource type="Texture2D" uid="uid://di8c7rnpeiqds" path="res://assets/sprites/icon_coin.png" id="3_jkap5"]
+
+[node name="SkinShopPanel" type="CanvasLayer" unique_id=1198460692]
+process_mode = 3
+layer = 32
+visible = false
+script = ExtResource("1_xrsed")
+
+[node name="Root" type="Control" parent="." unique_id=219882947]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_jkap5")
+
+[node name="Scrim" type="Panel" parent="Root" unique_id=196522744]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"Scrim"
+
+[node name="Center" type="CenterContainer" parent="Root" unique_id=1020832602]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Window" type="PanelContainer" parent="Root/Center" unique_id=908640086]
+custom_minimum_size = Vector2(820, 0)
+layout_mode = 2
+
+[node name="Body" type="VBoxContainer" parent="Root/Center/Window" unique_id=148080901]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=1759829635]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="Root/Center/Window/Body/Header" unique_id=964512820]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TitleLabel"
+text = "CHARACTER SKINS"
+
+[node name="CoinsBadge" type="HBoxContainer" parent="Root/Center/Window/Body/Header" unique_id=1865835261]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 8
+
+[node name="CoinIcon" type="TextureRect" parent="Root/Center/Window/Body/Header/CoinsBadge" unique_id=47889811]
+texture_filter = 1
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_jkap5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CoinsCaption" type="Label" parent="Root/Center/Window/Body/Header/CoinsBadge" unique_id=242974571]
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+text = "COINS"
+
+[node name="CoinsValue" type="Label" parent="Root/Center/Window/Body/Header/CoinsBadge" unique_id=1985102627]
+layout_mode = 2
+theme_type_variation = &"AccentHeadingLabel"
+text = "0"
+
+[node name="HeaderRule" type="HSeparator" parent="Root/Center/Window/Body" unique_id=455668175]
+layout_mode = 2
+
+[node name="CardsGrid" type="GridContainer" parent="Root/Center/Window/Body" unique_id=1790822133]
+layout_mode = 2
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 12
+columns = 2
+
+[node name="FooterRule" type="HSeparator" parent="Root/Center/Window/Body" unique_id=1478293355]
+layout_mode = 2
+
+[node name="Footer" type="HBoxContainer" parent="Root/Center/Window/Body" unique_id=1409552701]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MoveKey" type="PanelContainer" parent="Root/Center/Window/Body/Footer" unique_id=218065243]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"Keycap"
+
+[node name="Label" type="Label" parent="Root/Center/Window/Body/Footer/MoveKey" unique_id=778185825]
+layout_mode = 2
+text = "W A S D"
+
+[node name="MoveLabel" type="Label" parent="Root/Center/Window/Body/Footer" unique_id=1866140939]
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+text = "Navigate"
+
+[node name="FooterGap1" type="Control" parent="Root/Center/Window/Body/Footer" unique_id=607092685]
+custom_minimum_size = Vector2(12, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ActionKey" type="PanelContainer" parent="Root/Center/Window/Body/Footer" unique_id=647945719]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"Keycap"
+
+[node name="Label" type="Label" parent="Root/Center/Window/Body/Footer/ActionKey" unique_id=450437055]
+layout_mode = 2
+text = "ENTER"
+
+[node name="ActionLabel" type="Label" parent="Root/Center/Window/Body/Footer" unique_id=923025432]
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+text = "Buy / Equip"
+
+[node name="FooterGap2" type="Control" parent="Root/Center/Window/Body/Footer" unique_id=1412518591]
+custom_minimum_size = Vector2(12, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BackKey" type="PanelContainer" parent="Root/Center/Window/Body/Footer" unique_id=1925268320]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"Keycap"
+
+[node name="Label" type="Label" parent="Root/Center/Window/Body/Footer/BackKey" unique_id=1611485992]
+layout_mode = 2
+text = "ESC"
+
+[node name="BackLabel" type="Label" parent="Root/Center/Window/Body/Footer" unique_id=1542093959]
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+text = "Back"
+
+[node name="FooterFill" type="Control" parent="Root/Center/Window/Body/Footer" unique_id=887639610]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="CloseButton" type="Button" parent="Root/Center/Window/Body/Footer" unique_id=374943866]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "BACK"

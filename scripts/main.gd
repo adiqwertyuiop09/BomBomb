@@ -437,6 +437,7 @@ func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 
 	SfxManager.play("victory")
 	GameState.record_stage_cleared(GameState.MAX_STAGE)
+	GameState.bank_unbanked_run_coins()
 	GameState.clear_active_run_checkpoint()
 
 	# Pause gameplay before displaying victory.tscn
@@ -495,6 +496,7 @@ func _on_exit_portal_entered() -> void:
 
 	var cleared_stage: int = GameState.current_stage
 	GameState.record_stage_cleared(cleared_stage)
+	GameState.bank_unbanked_run_coins()
 
 	if cleared_stage >= GameState.MAX_STAGE:
 		_handle_campaign_victory()
@@ -662,7 +664,8 @@ func _on_bomb_detonated(bomb: Bomb, cell: Vector2i, _world_pos: Vector2, range_t
 
 	var container: Node = entities_root if entities_root != null else self
 	container.add_child(explosion)
-	explosion.execute_blast(cell, range_tiles, arena, _planted_bombs, bomb_type_id, container)
+	var suppress_ult: bool = bomb != null and bool(bomb.get_meta("suppress_ultimate_gain", false))
+	explosion.execute_blast(cell, range_tiles, arena, _planted_bombs, bomb_type_id, container, suppress_ult)
 	if not _is_game_over:
 		_trigger_screen_shake(2.2, 0.12)
 
@@ -747,6 +750,7 @@ func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, 
 	if _is_game_over or (not is_victory and _is_transitioning):
 		return
 	_is_game_over = true
+	GameState.bank_unbanked_run_coins()
 	if not is_victory:
 		GameState.reset_powerups(true)
 	position = Vector2.ZERO

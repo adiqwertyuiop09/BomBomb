@@ -11,6 +11,8 @@ signal unlocked_bomb_slots_changed(slots: Array[int])
 signal bomb_ammo_changed(slot_number: int, ammo: int)
 signal bomb_slot_depleted(slot_number: int)
 signal ultimate_charge_changed(charge: float)
+signal skin_changed(skin_id: String)
+signal meta_coins_changed(amount: int)
 signal run_reset
 
 enum BombType {
@@ -45,7 +47,18 @@ var highest_stage_cleared: int = 0
 var max_hp: int = DEFAULT_MAX_HP
 var total_run_time: float = 0.0
 var total_coins_collected: int = 0
+var coins_banked_this_run: int = 0
 var suppress_ultimate_gain: bool = false
+
+var meta_coins: int = 0:
+	set(value):
+		var clamped: int = maxi(0, value)
+		if meta_coins != clamped:
+			meta_coins = clamped
+			meta_coins_changed.emit(meta_coins)
+
+var owned_skins: Array[String] = [SkinCatalog.DEFAULT_SKIN_ID]
+var equipped_skin: String = SkinCatalog.DEFAULT_SKIN_ID
 
 var current_stage: int = 1:
 	set(value):
@@ -139,6 +152,7 @@ func reset_run() -> void:
 	current_stage = 1
 	coins = 0
 	total_coins_collected = 0
+	coins_banked_this_run = 0
 	total_run_time = 0.0
 	hp = DEFAULT_MAX_HP
 	level = 1
@@ -157,7 +171,7 @@ func reset_run() -> void:
 func clear_active_run_checkpoint() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SAVE_PATH)
-	cfg.set_value("meta", "highest_stage_cleared", highest_stage_cleared)
+	_write_meta_section(cfg)
 	cfg.set_value("meta", "has_active_run", false)
 	cfg.save(SAVE_PATH)
 
@@ -165,13 +179,14 @@ func clear_active_run_checkpoint() -> void:
 func save_run(stage_override: int = -1) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SAVE_PATH)
-	cfg.set_value("meta", "highest_stage_cleared", highest_stage_cleared)
+	_write_meta_section(cfg)
 	cfg.set_value("meta", "has_active_run", true)
 
 	var stage_to_save: int = clampi(stage_override, 1, MAX_STAGE) if stage_override > 0 else current_stage
 	cfg.set_value("checkpoint", "current_stage", stage_to_save)
 	cfg.set_value("checkpoint", "coins", coins)
 	cfg.set_value("checkpoint", "total_coins_collected", total_coins_collected)
+	cfg.set_value("checkpoint", "coins_banked_this_run", coins_banked_this_run)
 	cfg.set_value("checkpoint", "total_run_time", total_run_time)
 	cfg.set_value("checkpoint", "hp", hp)
 	cfg.set_value("checkpoint", "max_hp", max_hp)
@@ -206,7 +221,7 @@ func load_run() -> bool:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
 		return false
-	highest_stage_cleared = maxi(highest_stage_cleared, int(cfg.get_value("meta", "highest_stage_cleared", 0)))
+	_read_meta_section(cfg)
 	if not bool(cfg.get_value("meta", "has_active_run", false)):
 		return false
 
@@ -214,6 +229,7 @@ func load_run() -> bool:
 	current_stage = clampi(int(cfg.get_value("checkpoint", "current_stage", 1)), 1, MAX_STAGE)
 	coins = maxi(0, int(cfg.get_value("checkpoint", "coins", 0)))
 	total_coins_collected = maxi(coins, int(cfg.get_value("checkpoint", "total_coins_collected", coins)))
+	coins_banked_this_run = clampi(int(cfg.get_value("checkpoint", "coins_banked_this_run", 0)), 0, total_coins_collected)
 	total_run_time = maxf(0.0, float(cfg.get_value("checkpoint", "total_run_time", 0.0)))
 	hp = clampi(int(cfg.get_value("checkpoint", "hp", max_hp)), 0, max_hp)
 	level = maxi(1, int(cfg.get_value("checkpoint", "level", 1)))
@@ -398,15 +414,88 @@ func _apply_level_unlocks(new_level: int) -> void:
 		unlock_bomb_slot(int(info["slot"]), int(info["ammo"]))
 
 
+func bank_unbanked_run_coins() -> int:
+	var delta: int = maxi(0, total_coins_collected - coins_banked_this_run)
+	if delta <= 0:
+		return 0
+	meta_coins += delta
+	coins_banked_this_run = total_coins_collected
+	save_meta()
+	return delta
+
+
+func is_skin_owned(skin_id: String) -> bool:
+	return skin_id == SkinCatalog.DEFAULT_SKIN_ID or skin_id in owned_skins
+
+
+func buy_skin(skin_id: String) -> bool:
+	if not SkinCatalog.has_skin(skin_id) or is_skin_owned(skin_id):
+		return false
+	var cost: int = SkinCatalog.get_cost(skin_id)
+	if meta_coins < cost:
+		return false
+	if cost > 0:
+		meta_coins -= cost
+	owned_skins.append(skin_id)
+	equipped_skin = skin_id
+	save_meta()
+	skin_changed.emit(equipped_skin)
+	return true
+
+
+func equip_skin(skin_id: String) -> bool:
+	if not SkinCatalog.has_skin(skin_id) or not is_skin_owned(skin_id):
+		return false
+	if equipped_skin == skin_id:
+		return true
+	equipped_skin = skin_id
+	save_meta()
+	skin_changed.emit(equipped_skin)
+	return true
+
+
+func save_meta() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)
+	_write_meta_section(cfg)
+	cfg.save(SAVE_PATH)
+
+
+func _write_meta_section(cfg: ConfigFile) -> void:
+	cfg.set_value("meta", "highest_stage_cleared", highest_stage_cleared)
+	cfg.set_value("meta", "meta_coins", meta_coins)
+	cfg.set_value("meta", "owned_skins", owned_skins.duplicate())
+	cfg.set_value("meta", "equipped_skin", equipped_skin)
+
+
+func _read_meta_section(cfg: ConfigFile) -> void:
+	highest_stage_cleared = maxi(highest_stage_cleared, int(cfg.get_value("meta", "highest_stage_cleared", 0)))
+	meta_coins = maxi(0, int(cfg.get_value("meta", "meta_coins", meta_coins)))
+
+	var saved_skins: Variant = cfg.get_value("meta", "owned_skins", [SkinCatalog.DEFAULT_SKIN_ID])
+	var normalized_skins: Array[String] = [SkinCatalog.DEFAULT_SKIN_ID]
+	if saved_skins is Array:
+		for entry in saved_skins:
+			var sid: String = str(entry)
+			if SkinCatalog.has_skin(sid) and sid not in normalized_skins:
+				normalized_skins.append(sid)
+	owned_skins = normalized_skins
+
+	var saved_equipped: String = str(cfg.get_value("meta", "equipped_skin", SkinCatalog.DEFAULT_SKIN_ID))
+	equipped_skin = saved_equipped if is_skin_owned(saved_equipped) else SkinCatalog.DEFAULT_SKIN_ID
+
+
 func _load_meta_only() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) == OK:
-		highest_stage_cleared = maxi(0, int(cfg.get_value("meta", "highest_stage_cleared", 0)))
+		_read_meta_section(cfg)
 
 
 func _emit_all_state_signals() -> void:
 	stage_changed.emit(current_stage)
 	coins_changed.emit(coins)
+	meta_coins_changed.emit(meta_coins)
+	skin_changed.emit(equipped_skin)
 	hp_changed.emit(hp, max_hp)
 	xp_changed.emit(level, xp, xp_to_next_level)
 	bomb_stats_changed.emit(max_bombs, blast_range)

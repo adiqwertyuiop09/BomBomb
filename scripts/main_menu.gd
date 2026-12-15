@@ -7,12 +7,14 @@ const MAIN_GAME_SCENE: String = "res://scenes/main.tscn"
 
 @onready var continue_button: Button = $Layout/LeftColumn/ButtonsBox/ContinueButton
 @onready var new_game_button: Button = $Layout/LeftColumn/ButtonsBox/NewGameButton
+@onready var skins_button: Button = $Layout/LeftColumn/ButtonsBox/SkinsButton
 @onready var tutorial_button: Button = $Layout/LeftColumn/ButtonsBox/TutorialButton
 @onready var settings_button: Button = $Layout/LeftColumn/ButtonsBox/SettingsButton
 @onready var quit_button: Button = $Layout/LeftColumn/ButtonsBox/QuitButton
 @onready var best_stage_label: Label = $Layout/LeftColumn/BestStageLabel
 @onready var tutorial_panel: TutorialPanel = $TutorialPanel
 @onready var settings_panel: SettingsPanel = $SettingsPanel
+@onready var skin_shop_panel: SkinShopPanel = $SkinShopPanel
 
 
 func _ready() -> void:
@@ -20,6 +22,7 @@ func _ready() -> void:
 
 	continue_button.pressed.connect(_on_continue_pressed)
 	new_game_button.pressed.connect(_on_new_game_pressed)
+	skins_button.pressed.connect(_on_skins_pressed)
 	tutorial_button.pressed.connect(_on_tutorial_pressed)
 	settings_button.pressed.connect(_on_settings_pressed)
 	quit_button.pressed.connect(_on_quit_pressed)
@@ -29,6 +32,8 @@ func _ready() -> void:
 		tutorial_panel.closed.connect(_on_subpanel_closed.bind("tutorial"))
 	if settings_panel != null:
 		settings_panel.closed.connect(_on_subpanel_closed.bind("settings"))
+	if skin_shop_panel != null:
+		skin_shop_panel.closed.connect(_on_subpanel_closed.bind("skins"))
 
 	refresh_menu_state()
 
@@ -56,7 +61,7 @@ func refresh_menu_state() -> void:
 
 
 func _menu_buttons() -> Array:
-	return [continue_button, new_game_button, tutorial_button, settings_button, quit_button]
+	return [continue_button, new_game_button, skins_button, tutorial_button, settings_button, quit_button]
 
 
 func _on_continue_pressed() -> void:
@@ -74,6 +79,12 @@ func _on_new_game_pressed() -> void:
 	GameState.reset_run()
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MAIN_GAME_SCENE)
+
+
+func _on_skins_pressed() -> void:
+	SfxManager.play("ui_click")
+	if skin_shop_panel != null:
+		skin_shop_panel.open_panel()
 
 
 func _on_tutorial_pressed() -> void:
@@ -98,3 +109,5 @@ func _on_subpanel_closed(which: String) -> void:
 		tutorial_button.grab_focus()
 	elif which == "settings":
 		settings_button.grab_focus()
+	elif which == "skins":
+		skins_button.grab_focus()
