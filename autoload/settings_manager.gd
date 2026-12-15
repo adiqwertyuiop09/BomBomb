@@ -2,6 +2,13 @@ extends Node
 
 signal settings_changed
 signal screen_shake_toggled(enabled: bool)
+signal touch_controls_mode_changed(mode: int)
+
+enum TouchControlsMode {
+	AUTO = 0,
+	ON = 1,
+	OFF = 2,
+}
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const DEFAULT_WINDOW_SIZE := Vector2i(1152, 648)
@@ -72,6 +79,17 @@ var gore_effects_enabled: bool = true:
 			save_settings()
 			settings_changed.emit()
 
+var touch_controls_mode: int = TouchControlsMode.AUTO:
+	set(value):
+		var normalized: int = clampi(value, TouchControlsMode.AUTO, TouchControlsMode.OFF)
+		if touch_controls_mode == normalized and not _is_loading:
+			return
+		touch_controls_mode = normalized
+		touch_controls_mode_changed.emit(touch_controls_mode)
+		if not _is_loading:
+			save_settings()
+			settings_changed.emit()
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -103,6 +121,43 @@ func set_gore_effects_enabled(enabled: bool) -> void:
 	gore_effects_enabled = enabled
 
 
+func set_touch_controls_mode(mode: int) -> void:
+	touch_controls_mode = mode
+
+
+func cycle_touch_controls_mode(step: int = 1) -> void:
+	touch_controls_mode = wrapi(touch_controls_mode + step, 0, 3)
+
+
+func get_touch_controls_mode_label(mode: int = -1) -> String:
+	var target: int = touch_controls_mode if mode < 0 else mode
+	match target:
+		TouchControlsMode.ON:
+			return "ON"
+		TouchControlsMode.OFF:
+			return "OFF"
+		_:
+			return "AUTO"
+
+
+static func is_touch_device() -> bool:
+	return (
+		OS.has_feature("web_android")
+		or OS.has_feature("web_ios")
+		or DisplayServer.is_touchscreen_available()
+	)
+
+
+func should_show_touch_controls() -> bool:
+	match touch_controls_mode:
+		TouchControlsMode.ON:
+			return true
+		TouchControlsMode.OFF:
+			return false
+		_:
+			return is_touch_device()
+
+
 func load_settings() -> void:
 	_is_loading = true
 	var cfg := ConfigFile.new()
@@ -113,6 +168,7 @@ func load_settings() -> void:
 		fullscreen = bool(cfg.get_value("video", "fullscreen", false))
 		screen_shake_enabled = bool(cfg.get_value("gameplay", "screen_shake_enabled", true))
 		gore_effects_enabled = bool(cfg.get_value("gameplay", "gore_effects_enabled", true))
+		touch_controls_mode = _parse_touch_controls_mode(cfg.get_value("controls", "touch_controls_mode", "auto"))
 	else:
 		master_volume = 0.85
 		bgm_volume = 0.65
@@ -120,6 +176,7 @@ func load_settings() -> void:
 		fullscreen = false
 		screen_shake_enabled = true
 		gore_effects_enabled = true
+		touch_controls_mode = TouchControlsMode.AUTO
 	apply_all()
 	_is_loading = false
 	save_settings()
@@ -133,7 +190,31 @@ func save_settings() -> void:
 	cfg.set_value("video", "fullscreen", fullscreen)
 	cfg.set_value("gameplay", "screen_shake_enabled", screen_shake_enabled)
 	cfg.set_value("gameplay", "gore_effects_enabled", gore_effects_enabled)
+	cfg.set_value("controls", "touch_controls_mode", _touch_controls_mode_to_config(touch_controls_mode))
 	cfg.save(SETTINGS_PATH)
+
+
+static func _parse_touch_controls_mode(raw: Variant) -> int:
+	if raw is int:
+		return clampi(int(raw), TouchControlsMode.AUTO, TouchControlsMode.OFF)
+	var text: String = str(raw).strip_edges().to_lower()
+	match text:
+		"on", "1":
+			return TouchControlsMode.ON
+		"off", "2":
+			return TouchControlsMode.OFF
+		_:
+			return TouchControlsMode.AUTO
+
+
+static func _touch_controls_mode_to_config(mode: int) -> String:
+	match mode:
+		TouchControlsMode.ON:
+			return "on"
+		TouchControlsMode.OFF:
+			return "off"
+		_:
+			return "auto"
 
 
 func apply_all() -> void:

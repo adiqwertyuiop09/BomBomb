@@ -1,0 +1,247 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/touch_controls.gd" id="1_touch"]
+
+[sub_resource type="Gradient" id="Gradient_pad"]
+colors = PackedColorArray(0.08, 0.11, 0.16, 0.5, 0.08, 0.11, 0.16, 0.5)
+
+[sub_resource type="GradientTexture2D" id="Texture_dpad"]
+gradient = SubResource("Gradient_pad")
+width = 64
+height = 64
+
+[sub_resource type="GradientTexture2D" id="Texture_bomb"]
+gradient = SubResource("Gradient_pad")
+width = 104
+height = 104
+
+[sub_resource type="GradientTexture2D" id="Texture_det_ult"]
+gradient = SubResource("Gradient_pad")
+width = 78
+height = 78
+
+[sub_resource type="GradientTexture2D" id="Texture_swap"]
+gradient = SubResource("Gradient_pad")
+width = 84
+height = 54
+
+[sub_resource type="GradientTexture2D" id="Texture_pause"]
+gradient = SubResource("Gradient_pad")
+width = 88
+height = 44
+
+[sub_resource type="RectangleShape2D" id="Shape_dpad"]
+size = Vector2(64, 64)
+
+[sub_resource type="CircleShape2D" id="Shape_bomb"]
+radius = 52.0
+
+[sub_resource type="CircleShape2D" id="Shape_det_ult"]
+radius = 39.0
+
+[sub_resource type="RectangleShape2D" id="Shape_swap"]
+size = Vector2(84, 54)
+
+[sub_resource type="RectangleShape2D" id="Shape_pause"]
+size = Vector2(88, 44)
+
+[sub_resource type="LabelSettings" id="LabelSettings_primary"]
+font_size = 15
+font_color = Color(1, 0.9843137, 0.9019608, 0.95)
+outline_size = 3
+outline_color = Color(0.043137256, 0.0627451, 0.09019608, 0.95)
+
+[sub_resource type="LabelSettings" id="LabelSettings_action"]
+font_size = 13
+font_color = Color(1, 0.9843137, 0.9019608, 0.95)
+outline_size = 2
+outline_color = Color(0.043137256, 0.0627451, 0.09019608, 0.95)
+
+[sub_resource type="LabelSettings" id="LabelSettings_sub"]
+font_size = 10
+font_color = Color(0.82, 0.88, 0.96, 0.92)
+outline_size = 2
+outline_color = Color(0.043137256, 0.0627451, 0.09019608, 0.95)
+
+[sub_resource type="LabelSettings" id="LabelSettings_pause"]
+font_size = 12
+font_color = Color(1, 0.9843137, 0.9019608, 0.95)
+outline_size = 2
+outline_color = Color(0.043137256, 0.0627451, 0.09019608, 0.95)
+
+[node name="TouchControls" type="CanvasLayer"]
+process_mode = 3
+layer = 20
+visible = false
+script = ExtResource("1_touch")
+
+[node name="Root" type="Control" parent="."]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BottomLeftAnchor" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="DPad" type="Node2D" parent="Root/BottomLeftAnchor"]
+
+[node name="CenterHub" type="Sprite2D" parent="Root/BottomLeftAnchor/DPad"]
+texture_filter = 1
+position = Vector2(82, -150)
+texture = SubResource("Texture_dpad")
+centered = false
+
+[node name="BtnUp" type="TouchScreenButton" parent="Root/BottomLeftAnchor/DPad"]
+texture_filter = 1
+position = Vector2(82, -214)
+texture_normal = SubResource("Texture_dpad")
+shape = SubResource("Shape_dpad")
+passby_press = true
+action = "move_up"
+
+[node name="BtnDown" type="TouchScreenButton" parent="Root/BottomLeftAnchor/DPad"]
+texture_filter = 1
+position = Vector2(82, -86)
+texture_normal = SubResource("Texture_dpad")
+shape = SubResource("Shape_dpad")
+passby_press = true
+action = "move_down"
+
+[node name="BtnLeft" type="TouchScreenButton" parent="Root/BottomLeftAnchor/DPad"]
+texture_filter = 1
+position = Vector2(18, -150)
+texture_normal = SubResource("Texture_dpad")
+shape = SubResource("Shape_dpad")
+passby_press = true
+action = "move_left"
+
+[node name="BtnRight" type="TouchScreenButton" parent="Root/BottomLeftAnchor/DPad"]
+texture_filter = 1
+position = Vector2(146, -150)
+texture_normal = SubResource("Texture_dpad")
+shape = SubResource("Shape_dpad")
+passby_press = true
+action = "move_right"
+
+[node name="BottomRightAnchor" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="ActionCluster" type="Node2D" parent="Root/BottomRightAnchor"]
+
+[node name="BtnBomb" type="TouchScreenButton" parent="Root/BottomRightAnchor/ActionCluster"]
+texture_filter = 1
+position = Vector2(-124, -126)
+texture_normal = SubResource("Texture_bomb")
+shape = SubResource("Shape_bomb")
+action = "place_bomb"
+
+[node name="Label" type="Label" parent="Root/BottomRightAnchor/ActionCluster/BtnBomb"]
+offset_left = 4.0
+offset_top = 60.0
+offset_right = 100.0
+offset_bottom = 92.0
+mouse_filter = 2
+text = "BOMB"
+label_settings = SubResource("LabelSettings_primary")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BtnDetonateUlt" type="TouchScreenButton" parent="Root/BottomRightAnchor/ActionCluster"]
+texture_filter = 1
+position = Vector2(-214, -152)
+texture_normal = SubResource("Texture_det_ult")
+shape = SubResource("Shape_det_ult")
+
+[node name="Label" type="Label" parent="Root/BottomRightAnchor/ActionCluster/BtnDetonateUlt"]
+offset_left = 4.0
+offset_top = 18.0
+offset_right = 74.0
+offset_bottom = 42.0
+mouse_filter = 2
+text = "ULT"
+label_settings = SubResource("LabelSettings_action")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SubLabel" type="Label" parent="Root/BottomRightAnchor/ActionCluster/BtnDetonateUlt"]
+offset_left = 4.0
+offset_top = 40.0
+offset_right = 74.0
+offset_bottom = 60.0
+mouse_filter = 2
+text = "0%"
+label_settings = SubResource("LabelSettings_sub")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BtnSwap" type="TouchScreenButton" parent="Root/BottomRightAnchor/ActionCluster"]
+texture_filter = 1
+position = Vector2(-114, -206)
+texture_normal = SubResource("Texture_swap")
+shape = SubResource("Shape_swap")
+
+[node name="Label" type="Label" parent="Root/BottomRightAnchor/ActionCluster/BtnSwap"]
+offset_left = 4.0
+offset_top = 7.0
+offset_right = 80.0
+offset_bottom = 29.0
+mouse_filter = 2
+text = "SWAP"
+label_settings = SubResource("LabelSettings_action")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SubLabel" type="Label" parent="Root/BottomRightAnchor/ActionCluster/BtnSwap"]
+offset_left = 4.0
+offset_top = 27.0
+offset_right = 80.0
+offset_bottom = 47.0
+mouse_filter = 2
+text = "CLASSIC"
+label_settings = SubResource("LabelSettings_sub")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TopRightAnchor" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+grow_horizontal = 0
+mouse_filter = 2
+
+[node name="BtnPause" type="TouchScreenButton" parent="Root/TopRightAnchor"]
+texture_filter = 1
+position = Vector2(-108, 72)
+texture_normal = SubResource("Texture_pause")
+shape = SubResource("Shape_pause")
+action = "pause_game"
+
+[node name="Label" type="Label" parent="Root/TopRightAnchor/BtnPause"]
+offset_left = 26.0
+offset_top = 6.0
+offset_right = 84.0
+offset_bottom = 38.0
+mouse_filter = 2
+text = "PAUSE"
+label_settings = SubResource("LabelSettings_pause")
+horizontal_alignment = 1
+vertical_alignment = 1

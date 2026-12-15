@@ -42,7 +42,7 @@ layout_mode = 2
 
 [node name="Body" type="VBoxContainer" parent="Root/Center/Window" unique_id=1986383616]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="TitleLabel" type="Label" parent="Root/Center/Window/Body" unique_id=2121216406]
 layout_mode = 2
@@ -156,7 +156,7 @@ layout_mode = 2
 [node name="DisplayLabel" type="Label" parent="Root/Center/Window/Body" unique_id=1282019297]
 layout_mode = 2
 theme_type_variation = &"HintLabel"
-text = "DISPLAY"
+text = "DISPLAY & CONTROLS"
 
 [node name="FullscreenToggle" type="CheckButton" parent="Root/Center/Window/Body" unique_id=1701524985]
 custom_minimum_size = Vector2(0, 40)
@@ -174,6 +174,29 @@ custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 button_pressed = true
 text = "Gore effects (18+)"
+
+[node name="TouchControlsButton" type="Button" parent="Root/Center/Window/Body"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Touch controls"
+alignment = 0
+
+[node name="ValueLabel" type="Label" parent="Root/Center/Window/Body/TouchControlsButton"]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -120.0
+offset_right = -16.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+text = "AUTO"
+horizontal_alignment = 2
+vertical_alignment = 1
 
 [node name="FooterRule" type="HSeparator" parent="Root/Center/Window/Body" unique_id=1264342969]
 layout_mode = 2

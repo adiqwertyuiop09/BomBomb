@@ -14,6 +14,7 @@
 [ext_resource type="Shader" path="res://assets/shaders/blood_screen.gdshader" id="12_blood"]
 [ext_resource type="Texture2D" path="res://assets/sprites/gore/blood_screen.png" id="13_blood"]
 [ext_resource type="Texture2D" path="res://assets/sprites/gore/blood_screen_timing.png" id="14_blood"]
+[ext_resource type="PackedScene" path="res://scenes/touch_controls.tscn" id="15_touch"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_blood"]
 shader = ExtResource("12_blood")
@@ -58,6 +59,8 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="HUD" parent="." unique_id=2041625178 instance=ExtResource("4_o6xl0")]
+
+[node name="TouchControls" parent="." instance=ExtResource("15_touch")]
 
 [node name="BloodScreen" type="CanvasLayer" parent="."]
 layer = 15

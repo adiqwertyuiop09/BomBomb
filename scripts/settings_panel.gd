@@ -20,6 +20,8 @@ var _last_sfx_preview_msec: int = -9999
 @onready var fullscreen_toggle: CheckButton = $Root/Center/Window/Body/FullscreenToggle
 @onready var shake_toggle: CheckButton = $Root/Center/Window/Body/ShakeToggle
 @onready var gore_toggle: CheckButton = $Root/Center/Window/Body/GoreToggle
+@onready var touch_controls_button: Button = $Root/Center/Window/Body/TouchControlsButton
+@onready var touch_controls_value: Label = $Root/Center/Window/Body/TouchControlsButton/ValueLabel
 @onready var close_button: Button = $Root/Center/Window/Body/Footer/CloseButton
 
 
@@ -33,6 +35,7 @@ func _ready() -> void:
 	fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
 	shake_toggle.toggled.connect(_on_shake_toggled)
 	gore_toggle.toggled.connect(_on_gore_toggled)
+	touch_controls_button.pressed.connect(_on_touch_controls_pressed)
 	close_button.pressed.connect(_on_close_pressed)
 
 	# A focused slider row gets the same marker as a focused button:
@@ -70,6 +73,12 @@ func _input(event: InputEvent) -> void:
 			var toggle: CheckButton = focused
 			toggle.button_pressed = not toggle.button_pressed
 		get_viewport().set_input_as_handled()
+	elif focused == touch_controls_button:
+		if not event.is_echo():
+			SfxManager.play("ui_click")
+			SettingsManager.cycle_touch_controls_mode(-1 if is_left else 1)
+			_sync_touch_controls_ui()
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -104,6 +113,7 @@ func sync_from_settings(sync_fullscreen_from_window: bool = false) -> void:
 	fullscreen_toggle.button_pressed = _get_live_fullscreen_state() if sync_fullscreen_from_window else SettingsManager.fullscreen
 	shake_toggle.button_pressed = SettingsManager.screen_shake_enabled
 	gore_toggle.button_pressed = SettingsManager.gore_effects_enabled
+	_sync_touch_controls_ui()
 	_syncing_ui = false
 
 
@@ -136,7 +146,7 @@ func _toggles() -> Array:
 
 
 func _focus_order() -> Array:
-	return [master_slider, bgm_slider, sfx_slider, fullscreen_toggle, shake_toggle, gore_toggle, close_button]
+	return [master_slider, bgm_slider, sfx_slider, fullscreen_toggle, shake_toggle, gore_toggle, touch_controls_button, close_button]
 
 
 func _set_row_focus(slider: HSlider, focused: bool) -> void:
@@ -193,6 +203,27 @@ func _on_gore_toggled(enabled: bool) -> void:
 		return
 	SfxManager.play("ui_click")
 	SettingsManager.set_gore_effects_enabled(enabled)
+
+
+func _on_touch_controls_pressed() -> void:
+	if _syncing_ui:
+		return
+	SfxManager.play("ui_click")
+	SettingsManager.cycle_touch_controls_mode(1)
+	_sync_touch_controls_ui()
+
+
+func _sync_touch_controls_ui() -> void:
+	if touch_controls_value == null:
+		return
+	touch_controls_value.text = SettingsManager.get_touch_controls_mode_label()
+	match SettingsManager.touch_controls_mode:
+		SettingsManager.TouchControlsMode.ON:
+			touch_controls_value.add_theme_color_override("font_color", Color("#ffd23f"))
+		SettingsManager.TouchControlsMode.OFF:
+			touch_controls_value.add_theme_color_override("font_color", Color("#8b95a5"))
+		_:
+			touch_controls_value.add_theme_color_override("font_color", Color("#7ef0ff"))
 
 
 func _on_close_pressed() -> void:

@@ -46,6 +46,7 @@ var _shake_rng := RandomNumberGenerator.new()
 @onready var entities_root: Node2D = $Entities
 @onready var player: Player = $Player
 @onready var hud: HUD = $HUD
+@onready var touch_controls: TouchControls = $TouchControls
 @onready var game_over_overlay: GameOverOverlay = $GameOver
 @onready var supply_shop: SupplyShop = $SupplyShop
 @onready var victory_overlay: VictoryOverlay = $Victory
@@ -99,6 +100,7 @@ func _ready() -> void:
 		victory_overlay.main_menu_requested.connect(_on_return_to_main_menu)
 
 	if pause_menu != null:
+		pause_menu.resumed.connect(_on_pause_menu_resumed)
 		pause_menu.restart_stage_requested.connect(_on_retry_stage_requested)
 		pause_menu.main_menu_requested.connect(_on_return_to_main_menu)
 
@@ -121,6 +123,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			SfxManager.play("ui_click")
 			pause_menu.open_pause_menu()
+			_refresh_touch_controls()
 
 
 func _process(delta: float) -> void:
@@ -201,6 +204,8 @@ func start_stage(stage_num: int) -> void:
 				hud.show_wave_banner("FLOOR %d • CYCLE %d" % [stage_num, cycle + 1], "ENEMIES EMPOWERED")
 			else:
 				hud.show_wave_banner("FLOOR %d" % stage_num)
+
+	_refresh_touch_controls()
 
 
 func _brick_ratio_for_stage(stage_num: int) -> float:
@@ -607,6 +612,7 @@ func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 			GameState.total_coins_collected,
 			GameState.hp
 		)
+	_refresh_touch_controls()
 
 
 func _on_zombie_died(zombie: Zombie) -> void:
@@ -651,6 +657,7 @@ func _on_exit_portal_entered() -> void:
 	if player != null:
 		player.is_input_locked = true
 		player.velocity = Vector2.ZERO
+	_refresh_touch_controls()
 	if hud != null:
 		hud.set_timer_active(false)
 
@@ -696,6 +703,7 @@ func _open_supply_shop_deferred(cleared_stage: int) -> void:
 	_clear_dynamic_entities()
 	if supply_shop != null:
 		supply_shop.open_shop(cleared_stage)
+	_refresh_touch_controls()
 
 
 func _on_supply_shop_continue() -> void:
@@ -743,6 +751,15 @@ func _on_player_bomb_place_requested(world_pos: Vector2, slot_index: int) -> voi
 	bomb.setup(cell, arena.grid_to_world(cell), GameState.blast_range, player, chosen_slot)
 	_planted_bombs[cell] = bomb
 	bomb.detonated.connect(_on_bomb_detonated)
+
+
+func has_planted_remote_c4() -> bool:
+	_prune_invalid_bombs()
+	for key in _planted_bombs.keys():
+		var b := _planted_bombs[key] as Bomb
+		if b != null and is_instance_valid(b) and b.is_remote_c4():
+			return true
+	return false
 
 
 func _on_player_remote_trigger_requested() -> void:
@@ -954,6 +971,7 @@ func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, 
 		hud.set_timer_active(false)
 	if player != null:
 		player.is_input_locked = true
+	_refresh_touch_controls()
 
 	if entities_root != null:
 		for child in entities_root.get_children():
@@ -1009,3 +1027,12 @@ func _on_player_bomb_slot_changed(slot_index: int) -> void:
 func _on_hud_bomb_slot_selected(slot_index: int) -> void:
 	if player != null and player.active_bomb_slot != slot_index:
 		player.active_bomb_slot = slot_index
+
+
+func _on_pause_menu_resumed() -> void:
+	_refresh_touch_controls()
+
+
+func _refresh_touch_controls() -> void:
+	if touch_controls != null:
+		touch_controls.refresh_visibility()
