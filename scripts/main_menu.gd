@@ -17,6 +17,7 @@ const MAIN_GAME_SCENE: String = "res://scenes/main.tscn"
 @onready var tutorial_panel: TutorialPanel = $TutorialPanel
 @onready var settings_panel: SettingsPanel = $SettingsPanel
 @onready var skin_shop_panel: SkinShopPanel = $SkinShopPanel
+@onready var content_warning: ContentWarning = $ContentWarning
 
 
 func _ready() -> void:
@@ -47,6 +48,9 @@ func _ready() -> void:
 		GameState.skin_changed.connect(_on_skin_changed)
 
 	refresh_menu_state()
+	if content_warning.visible:
+		content_warning.accepted.connect(refresh_menu_state)
+		content_warning.grab_initial_focus()
 
 
 func refresh_menu_state() -> void:

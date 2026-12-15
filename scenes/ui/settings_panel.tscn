@@ -169,6 +169,12 @@ layout_mode = 2
 button_pressed = true
 text = "Screen shake"
 
+[node name="GoreToggle" type="CheckButton" parent="Root/Center/Window/Body"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+button_pressed = true
+text = "Gore effects (18+)"
+
 [node name="FooterRule" type="HSeparator" parent="Root/Center/Window/Body" unique_id=1264342969]
 layout_mode = 2
 

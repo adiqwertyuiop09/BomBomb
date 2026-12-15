@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/content_warning.gd" id="1_script"]
+[ext_resource type="Theme" uid="uid://rqj7pumrhv34" path="res://resources/ui/bombomb_theme.tres" id="2_theme"]
+
+[node name="ContentWarning" type="CanvasLayer"]
+layer = 40
+script = ExtResource("1_script")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+
+[node name="Backdrop" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.043137256, 0.0627451, 0.09019608, 1)
+
+[node name="Center" type="CenterContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Column" type="VBoxContainer" parent="Root/Center"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="Root/Center/Column"]
+layout_mode = 2
+theme_type_variation = &"DangerTitleLabel"
+text = "18+ CONTENT WARNING"
+
+[node name="BodyLabel" type="Label" parent="Root/Center/Column"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+text = "BomBomb contains blood, gore and horror, and is meant for players aged 18 and over. It also has flashing lights and screen shake."
+autowrap_mode = 3
+
+[node name="Rule" type="HSeparator" parent="Root/Center/Column"]
+layout_mode = 2
+
+[node name="GoreToggle" type="CheckButton" parent="Root/Center/Column"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+button_pressed = true
+text = "Gore effects (18+)"
+
+[node name="AcceptButton" type="Button" parent="Root/Center/Column"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "I AM 18 OR OLDER"
+alignment = 0
+
+[node name="QuitButton" type="Button" parent="Root/Center/Column"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "QUIT"
+alignment = 0

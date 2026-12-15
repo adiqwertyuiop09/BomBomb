@@ -5,6 +5,8 @@ const PLAYER_START_TILE := Vector2i(1, 1)
 const STAGE_TIME_SECONDS: int = 150
 const SHOP_AFTER_STAGES: Array[int] = [2, 4, 6, 8]
 const MAX_ACTIVE_MINIONS: int = 4
+## Gore size of a boss next to a regular zombie.
+const BOSS_GORE_SCALE: float = 1.6
 
 const BOMB_SCENE: PackedScene = preload("res://scenes/entities/bomb.tscn")
 const EXPLOSION_SCENE: PackedScene = preload("res://scenes/entities/explosion.tscn")
@@ -21,6 +23,7 @@ const SPRINTER_DATA: ZombieData = preload("res://resources/zombies/sprinter.tres
 const RIOT_BRUTE_DATA: ZombieData = preload("res://resources/zombies/riot_brute.tres")
 const VOLATILE_DATA: ZombieData = preload("res://resources/zombies/volatile.tres")
 
+var gore := GoreLayer.new()
 var zombies_remaining: int = 0
 var active_boss: Boss = null
 var _summoned_minions: Array[Zombie] = []
@@ -45,6 +48,7 @@ var _shake_rng := RandomNumberGenerator.new()
 @onready var victory_overlay: VictoryOverlay = $Victory
 @onready var pause_menu: PauseMenu = $PauseMenu
 @onready var world_camera: Camera2D = $WorldCamera
+@onready var vignette: HorrorVignette = $HorrorVignette
 
 
 func _ready() -> void:
@@ -56,6 +60,10 @@ func _ready() -> void:
 		world_camera.offset = Vector2.ZERO
 		world_camera.enabled = true
 	_shake_rng.randomize()
+
+	# Above the floor tiles, below the portal, walls, pickups and entities.
+	arena.add_child(gore)
+	arena.move_child(gore, arena.floor_layer.get_index() + 1)
 
 	if not SettingsManager.screen_shake_toggled.is_connected(_on_screen_shake_toggled):
 		SettingsManager.screen_shake_toggled.connect(_on_screen_shake_toggled)
@@ -229,6 +237,7 @@ func _spawn_stage_encounter(stage_num: int) -> void:
 				boss.setup(kind, arena.grid_to_world(boss_cell), arena, player, _planted_bombs, boss_bonus_hp)
 				boss.hp_updated.connect(_on_boss_hp_updated)
 				boss.died.connect(_on_boss_died)
+				boss.body_dropped.connect(gore.drop_corpse.bind(BOSS_GORE_SCALE))
 				boss.summon_minions_requested.connect(_on_boss_summon_minions)
 				boss.shockwave_requested.connect(_on_boss_shockwave_requested)
 				active_boss = boss
@@ -288,6 +297,7 @@ func _spawn_single_zombie(
 	container.add_child(zombie)
 	zombie.setup(data, arena.grid_to_world(cell), arena, player, _planted_bombs, bonus_hp, speed_mult)
 	zombie.died.connect(_on_zombie_died)
+	zombie.body_dropped.connect(gore.drop_corpse)
 	zombie.volatile_detonated.connect(_on_volatile_detonated)
 	zombies_remaining += 1
 	if is_summoned_minion:
@@ -435,6 +445,8 @@ func _on_boss_shockwave_requested(center_cell: Vector2i, blast_range: int) -> vo
 
 
 func _on_boss_died(boss: Boss) -> void:
+	gore.burst(boss.global_position, BOSS_GORE_SCALE)
+	_trigger_screen_shake(6.0, 0.25)
 	if hud != null:
 		hud.hide_boss_bar()
 	if active_boss == boss:
@@ -582,6 +594,8 @@ func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 
 
 func _on_zombie_died(zombie: Zombie) -> void:
+	gore.burst(zombie.global_position)
+	_trigger_screen_shake(3.0, 0.1)
 	_summoned_minions.erase(zombie)
 	zombies_remaining = maxi(0, zombies_remaining - 1)
 	if hud != null:
@@ -602,6 +616,7 @@ func _on_volatile_detonated(cell: Vector2i) -> void:
 	var container: Node = entities_root if entities_root != null else self
 	container.add_child(explosion)
 	explosion.execute_blast(cell, 1, arena, _planted_bombs, GameState.BombType.CLASSIC, container)
+	gore.add_scorch(arena.grid_to_world(cell))
 	_trigger_screen_shake(3.2, 0.16)
 
 
@@ -788,6 +803,7 @@ func _detonate_nuke_bomb(marker: Node2D, center_cell: Vector2i) -> void:
 	var container: Node = entities_root if entities_root != null else self
 	container.add_child(nuke)
 	nuke.execute_tactical_nuke(center_cell, arena, _planted_bombs)
+	gore.add_scorch(arena.grid_to_world(center_cell), 3.0)
 
 	if hud != null:
 		hud.trigger_white_flash()
@@ -809,6 +825,7 @@ func _on_bomb_detonated(bomb: Bomb, cell: Vector2i, _world_pos: Vector2, range_t
 	container.add_child(explosion)
 	var suppress_ult: bool = bomb != null and bool(bomb.get_meta("suppress_ultimate_gain", false))
 	explosion.execute_blast(cell, range_tiles, arena, _planted_bombs, bomb_type_id, container, suppress_ult)
+	gore.add_scorch(arena.grid_to_world(cell))
 	if not _is_game_over:
 		_trigger_screen_shake(2.2, 0.12)
 
@@ -844,6 +861,7 @@ func _set_camera_shake_offset(offset_vec: Vector2) -> void:
 
 
 func _clear_dynamic_entities() -> void:
+	gore.clear_all()
 	_planted_bombs.clear()
 	_summoned_minions.clear()
 	active_boss = null
@@ -880,6 +898,7 @@ func _prune_invalid_bombs() -> void:
 
 
 func _on_player_hp_changed(_new_hp: int) -> void:
+	vignette.pulse_hurt()
 	if _is_game_over or _is_transitioning or _is_shop_open:
 		return
 	_trigger_screen_shake(4.0, 0.18)

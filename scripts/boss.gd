@@ -15,6 +15,8 @@ enum JuggernautState {
 
 signal hp_updated(boss_title: String, current_hp: int, max_hp: int)
 signal died(boss: Boss)
+## The death flash is over: main.gd leaves a corpse here, then this node frees.
+signal body_dropped(sprite: AnimatedSprite2D)
 signal summon_minions_requested(use_sprinter: bool, count: int)
 signal shockwave_requested(center_cell: Vector2i, blast_range: int)
 
@@ -585,6 +587,9 @@ func _die() -> void:
 		collision_shape.set_deferred("disabled", true)
 	if contact_hitbox != null:
 		contact_hitbox.set_deferred("monitoring", false)
+		for shape in contact_hitbox.get_children():
+			shape.set_deferred("disabled", true)
+	remove_from_group("bosses")
 
 	GameState.add_coins(coin_reward)
 	GameState.add_xp(xp_reward)
@@ -594,15 +599,15 @@ func _die() -> void:
 
 	if visual_sprite != null:
 		visual_sprite.position = Vector2.ZERO
-		visual_sprite.modulate = Color(3.2, 2.8, 2.2, 1.0)
-		var tw: Tween = create_tween()
-		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		tw.set_parallel(true)
-		tw.tween_property(visual_sprite, "scale", Vector2(1.45, 1.45), 0.25)
-		tw.tween_property(visual_sprite, "modulate:a", 0.0, 0.25)
-		tw.chain().tween_callback(queue_free)
+		visual_sprite.pause()
+		GoreLayer.flash_dead(visual_sprite, _drop_body)
 	else:
 		queue_free()
+
+
+func _drop_body() -> void:
+	body_dropped.emit(visual_sprite)
+	queue_free()
 
 
 func _check_player_contact() -> void:

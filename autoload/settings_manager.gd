@@ -63,6 +63,15 @@ var screen_shake_enabled: bool = true:
 			save_settings()
 			settings_changed.emit()
 
+var gore_effects_enabled: bool = true:
+	set(value):
+		if gore_effects_enabled == value and not _is_loading:
+			return
+		gore_effects_enabled = value
+		if not _is_loading:
+			save_settings()
+			settings_changed.emit()
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -90,6 +99,10 @@ func set_screen_shake_enabled(enabled: bool) -> void:
 	screen_shake_enabled = enabled
 
 
+func set_gore_effects_enabled(enabled: bool) -> void:
+	gore_effects_enabled = enabled
+
+
 func load_settings() -> void:
 	_is_loading = true
 	var cfg := ConfigFile.new()
@@ -99,12 +112,14 @@ func load_settings() -> void:
 		sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.85)), 0.0, 1.0)
 		fullscreen = bool(cfg.get_value("video", "fullscreen", false))
 		screen_shake_enabled = bool(cfg.get_value("gameplay", "screen_shake_enabled", true))
+		gore_effects_enabled = bool(cfg.get_value("gameplay", "gore_effects_enabled", true))
 	else:
 		master_volume = 0.85
 		bgm_volume = 0.65
 		sfx_volume = 0.85
 		fullscreen = false
 		screen_shake_enabled = true
+		gore_effects_enabled = true
 	apply_all()
 	_is_loading = false
 	save_settings()
@@ -117,6 +132,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("video", "fullscreen", fullscreen)
 	cfg.set_value("gameplay", "screen_shake_enabled", screen_shake_enabled)
+	cfg.set_value("gameplay", "gore_effects_enabled", gore_effects_enabled)
 	cfg.save(SETTINGS_PATH)
 
 

@@ -3,6 +3,8 @@ extends CharacterBody2D
 
 signal died(zombie: Zombie)
 signal volatile_detonated(grid_cell: Vector2i)
+## The death flash is over: main.gd leaves a corpse here, then this node frees.
+signal body_dropped(sprite: AnimatedSprite2D)
 
 const CARDINAL_DIRS: Array[Vector2i] = [
 	Vector2i.UP,
@@ -31,7 +33,6 @@ var _freeze_timer: float = 0.0
 var _volatile_warning_timer: float = -1.0
 var _is_dying: bool = false
 var _is_chasing_los: bool = false
-var _last_hit_frost: bool = false
 
 var _stuck_timer: float = 0.0
 var _stuck_anchor_pos: Vector2 = Vector2.ZERO
@@ -99,7 +100,7 @@ func _process(delta: float) -> void:
 				_volatile_warning_timer = -1.0
 				if _arena != null:
 					volatile_detonated.emit(_arena.get_nearest_walkable_cell(global_position))
-				queue_free()
+				_drop_body()
 		return
 
 	if _freeze_timer > 0.0:
@@ -261,7 +262,6 @@ func take_damage(amount: int = 1, is_frost: bool = false) -> void:
 	if _is_dying or _damage_cooldown > 0.0:
 		return
 	_damage_cooldown = 0.35
-	_last_hit_frost = is_frost
 	current_hp = maxi(0, current_hp - maxi(1, amount))
 	_flash_timer = 0.12
 	SfxManager.play("zombie_hit")
@@ -287,6 +287,9 @@ func _die() -> void:
 		collision_shape.set_deferred("disabled", true)
 	if contact_hitbox != null:
 		contact_hitbox.set_deferred("monitoring", false)
+		for shape in contact_hitbox.get_children():
+			shape.set_deferred("disabled", true)
+	remove_from_group("zombies")
 
 	if zombie_data != null:
 		GameState.add_coins(zombie_data.coin_reward)
@@ -300,14 +303,15 @@ func _die() -> void:
 		return
 
 	if visual_sprite != null:
-		visual_sprite.modulate = FROST_TINT if _last_hit_frost else Color(3.2, 3.2, 3.2, 1.0)
-		var tw: Tween = create_tween()
-		tw.set_parallel(true)
-		tw.tween_property(visual_sprite, "scale", Vector2(1.3, 1.3), 0.14)
-		tw.tween_property(visual_sprite, "modulate:a", 0.0, 0.14)
-		tw.chain().tween_callback(queue_free)
+		visual_sprite.pause()
+		GoreLayer.flash_dead(visual_sprite, _drop_body)
 	else:
 		queue_free()
+
+
+func _drop_body() -> void:
+	body_dropped.emit(visual_sprite)
+	queue_free()
 
 
 func _ensure_mini_hp_bar() -> void:

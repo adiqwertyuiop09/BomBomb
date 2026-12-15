@@ -19,6 +19,7 @@ var _last_sfx_preview_msec: int = -9999
 @onready var sfx_value: Label = $Root/Center/Window/Body/SfxRow/SfxValue
 @onready var fullscreen_toggle: CheckButton = $Root/Center/Window/Body/FullscreenToggle
 @onready var shake_toggle: CheckButton = $Root/Center/Window/Body/ShakeToggle
+@onready var gore_toggle: CheckButton = $Root/Center/Window/Body/GoreToggle
 @onready var close_button: Button = $Root/Center/Window/Body/Footer/CloseButton
 
 
@@ -31,6 +32,7 @@ func _ready() -> void:
 	sfx_slider.value_changed.connect(_on_sfx_changed)
 	fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
 	shake_toggle.toggled.connect(_on_shake_toggled)
+	gore_toggle.toggled.connect(_on_gore_toggled)
 	close_button.pressed.connect(_on_close_pressed)
 
 	# A focused slider row gets the same marker as a focused button:
@@ -101,6 +103,7 @@ func sync_from_settings(sync_fullscreen_from_window: bool = false) -> void:
 	sfx_value.text = _percent(SettingsManager.sfx_volume)
 	fullscreen_toggle.button_pressed = _get_live_fullscreen_state() if sync_fullscreen_from_window else SettingsManager.fullscreen
 	shake_toggle.button_pressed = SettingsManager.screen_shake_enabled
+	gore_toggle.button_pressed = SettingsManager.gore_effects_enabled
 	_syncing_ui = false
 
 
@@ -129,11 +132,11 @@ func _sliders() -> Array:
 
 
 func _toggles() -> Array:
-	return [fullscreen_toggle, shake_toggle]
+	return [fullscreen_toggle, shake_toggle, gore_toggle]
 
 
 func _focus_order() -> Array:
-	return [master_slider, bgm_slider, sfx_slider, fullscreen_toggle, shake_toggle, close_button]
+	return [master_slider, bgm_slider, sfx_slider, fullscreen_toggle, shake_toggle, gore_toggle, close_button]
 
 
 func _set_row_focus(slider: HSlider, focused: bool) -> void:
@@ -183,6 +186,13 @@ func _on_shake_toggled(enabled: bool) -> void:
 		return
 	SfxManager.play("ui_click")
 	SettingsManager.set_screen_shake_enabled(enabled)
+
+
+func _on_gore_toggled(enabled: bool) -> void:
+	if _syncing_ui:
+		return
+	SfxManager.play("ui_click")
+	SettingsManager.set_gore_effects_enabled(enabled)
 
 
 func _on_close_pressed() -> void:
