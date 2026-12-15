@@ -53,7 +53,9 @@ func is_subpanel_open() -> bool:
 
 
 func open_pause_menu() -> void:
-	stage_label.text = "STAGE %d" % GameState.current_stage
+	var is_endless: bool = (GameState.game_mode == GameState.GameMode.ENDLESS)
+	stage_label.text = ("FLOOR %d" if is_endless else "STAGE %d") % GameState.current_stage
+	restart_button.text = "RESTART RUN" if is_endless else "RESTART STAGE"
 	if tutorial_panel != null:
 		tutorial_panel.visible = false
 	if settings_panel != null:
@@ -103,7 +105,7 @@ func _on_restart_pressed() -> void:
 
 func _on_main_menu_pressed() -> void:
 	SfxManager.play("ui_click")
-	if GameState.hp > 0:
+	if GameState.game_mode == GameState.GameMode.CAMPAIGN and GameState.hp > 0:
 		GameState.save_run()
 	close_pause_menu()
 	main_menu_requested.emit()

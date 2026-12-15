@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" uid="uid://bxuo0jarvelqj" path="res://assets/sprites/icon_zombie.png" id="4_0h1do"]
 [ext_resource type="Texture2D" uid="uid://b375mnsi7rjvb" path="res://assets/sprites/bomb_classic.png" id="5_4d46k"]
 [ext_resource type="Texture2D" uid="uid://di8c7rnpeiqds" path="res://assets/sprites/icon_coin.png" id="5_kicr4"]
+[ext_resource type="Texture2D" uid="uid://x1tnlwfc0iry" path="res://assets/sprites/icon_dollar_bill.png" id="6_0h1do"]
 [ext_resource type="Texture2D" uid="uid://cpyu36dbudd84" path="res://assets/sprites/bomb_spike.png" id="6_erw67"]
 [ext_resource type="Texture2D" uid="uid://mbilpbcxc1rg" path="res://assets/sprites/bomb_frost.png" id="7_gonto"]
 [ext_resource type="Texture2D" uid="uid://4g71pci5iuef" path="res://assets/sprites/bomb_napalm.png" id="8_cwdlq"]
@@ -104,6 +105,12 @@ outline_color = Color(0.043137256, 0.05882353, 0.078431375, 1)
 [sub_resource type="LabelSettings" id="LabelSettings_0h1do"]
 font_size = 21
 font_color = Color(1, 0.81960785, 0.36078432, 1)
+outline_size = 2
+outline_color = Color(0.043137256, 0.05882353, 0.078431375, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_gonto"]
+font_size = 21
+font_color = Color(0.49019608, 0.8784314, 0.56078434, 1)
 outline_size = 2
 outline_color = Color(0.043137256, 0.05882353, 0.078431375, 1)
 
@@ -460,6 +467,26 @@ custom_minimum_size = Vector2(36, 0)
 layout_mode = 2
 text = "0"
 label_settings = SubResource("LabelSettings_0h1do")
+
+[node name="BillsBadge" type="HBoxContainer" parent="Overlay/TopBar/TopRow/RightGroup" unique_id=1908182509]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 6
+
+[node name="BillIcon" type="TextureRect" parent="Overlay/TopBar/TopRow/RightGroup/BillsBadge" unique_id=1160895822]
+texture_filter = 1
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+texture = ExtResource("6_0h1do")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BillsLabel" type="Label" parent="Overlay/TopBar/TopRow/RightGroup/BillsBadge" unique_id=1423416952]
+custom_minimum_size = Vector2(28, 0)
+layout_mode = 2
+text = "0"
+label_settings = SubResource("LabelSettings_gonto")
 
 [node name="BottomHotbar" type="PanelContainer" parent="Overlay" unique_id=1569966416]
 custom_minimum_size = Vector2(758, 60)

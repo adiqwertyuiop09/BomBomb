@@ -12,8 +12,13 @@ signal bomb_ammo_changed(slot_number: int, ammo: int)
 signal bomb_slot_depleted(slot_number: int)
 signal ultimate_charge_changed(charge: float)
 signal skin_changed(skin_id: String)
-signal meta_coins_changed(amount: int)
+signal dollar_bills_changed(amount: int)
 signal run_reset
+
+enum GameMode {
+	CAMPAIGN,
+	ENDLESS,
+}
 
 enum BombType {
 	CLASSIC = 1,
@@ -43,26 +48,30 @@ const LEVEL_UNLOCK_TABLE: Dictionary = {
 	5: {"slot": 5, "ammo": 3},
 }
 
+var game_mode: GameMode = GameMode.CAMPAIGN
 var highest_stage_cleared: int = 0
+var best_endless_floor: int = 0
 var max_hp: int = DEFAULT_MAX_HP
 var total_run_time: float = 0.0
 var total_coins_collected: int = 0
-var coins_banked_this_run: int = 0
+var endless_bills_earned_this_run: int = 0
 var suppress_ultimate_gain: bool = false
 
-var meta_coins: int = 0:
+var dollar_bills: int = 0:
 	set(value):
 		var clamped: int = maxi(0, value)
-		if meta_coins != clamped:
-			meta_coins = clamped
-			meta_coins_changed.emit(meta_coins)
+		if dollar_bills != clamped:
+			dollar_bills = clamped
+			dollar_bills_changed.emit(dollar_bills)
 
+var campaign_juggernaut_bill_claimed: bool = false
+var campaign_king_bill_claimed: bool = false
 var owned_skins: Array[String] = [SkinCatalog.DEFAULT_SKIN_ID]
 var equipped_skin: String = SkinCatalog.DEFAULT_SKIN_ID
 
 var current_stage: int = 1:
 	set(value):
-		var clamped: int = clampi(value, 1, MAX_STAGE)
+		var clamped: int = clampi(value, 1, MAX_STAGE) if game_mode == GameMode.CAMPAIGN else maxi(1, value)
 		if current_stage != clamped:
 			current_stage = clamped
 			stage_changed.emit(current_stage)
@@ -152,7 +161,7 @@ func reset_run() -> void:
 	current_stage = 1
 	coins = 0
 	total_coins_collected = 0
-	coins_banked_this_run = 0
+	endless_bills_earned_this_run = 0
 	total_run_time = 0.0
 	hp = DEFAULT_MAX_HP
 	level = 1
@@ -168,6 +177,32 @@ func reset_run() -> void:
 	run_reset.emit()
 
 
+func start_campaign_new_run() -> void:
+	game_mode = GameMode.CAMPAIGN
+	reset_run()
+
+
+func start_endless_run() -> void:
+	game_mode = GameMode.ENDLESS
+	max_hp = DEFAULT_MAX_HP
+	current_stage = 1
+	coins = 0
+	total_coins_collected = 0
+	total_run_time = 0.0
+	hp = DEFAULT_MAX_HP
+	level = 1
+	xp = 0
+	xp_to_next_level = BASE_XP_TO_NEXT
+	reset_powerups(false)
+	unlocked_bomb_slots = [1]
+	special_ammo = {2: 0, 3: 0, 4: 0, 5: 0}
+	ultimate_charge = 0.0
+	endless_bills_earned_this_run = 0
+
+	_emit_all_state_signals()
+	run_reset.emit()
+
+
 func clear_active_run_checkpoint() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SAVE_PATH)
@@ -177,6 +212,8 @@ func clear_active_run_checkpoint() -> void:
 
 
 func save_run(stage_override: int = -1) -> void:
+	if game_mode == GameMode.ENDLESS:
+		return
 	var cfg := ConfigFile.new()
 	cfg.load(SAVE_PATH)
 	_write_meta_section(cfg)
@@ -186,7 +223,6 @@ func save_run(stage_override: int = -1) -> void:
 	cfg.set_value("checkpoint", "current_stage", stage_to_save)
 	cfg.set_value("checkpoint", "coins", coins)
 	cfg.set_value("checkpoint", "total_coins_collected", total_coins_collected)
-	cfg.set_value("checkpoint", "coins_banked_this_run", coins_banked_this_run)
 	cfg.set_value("checkpoint", "total_run_time", total_run_time)
 	cfg.set_value("checkpoint", "hp", hp)
 	cfg.set_value("checkpoint", "max_hp", max_hp)
@@ -225,11 +261,12 @@ func load_run() -> bool:
 	if not bool(cfg.get_value("meta", "has_active_run", false)):
 		return false
 
+	game_mode = GameMode.CAMPAIGN
 	max_hp = maxi(1, int(cfg.get_value("checkpoint", "max_hp", DEFAULT_MAX_HP)))
 	current_stage = clampi(int(cfg.get_value("checkpoint", "current_stage", 1)), 1, MAX_STAGE)
 	coins = maxi(0, int(cfg.get_value("checkpoint", "coins", 0)))
 	total_coins_collected = maxi(coins, int(cfg.get_value("checkpoint", "total_coins_collected", coins)))
-	coins_banked_this_run = clampi(int(cfg.get_value("checkpoint", "coins_banked_this_run", 0)), 0, total_coins_collected)
+	endless_bills_earned_this_run = 0
 	total_run_time = maxf(0.0, float(cfg.get_value("checkpoint", "total_run_time", 0.0)))
 	hp = clampi(int(cfg.get_value("checkpoint", "hp", max_hp)), 0, max_hp)
 	level = maxi(1, int(cfg.get_value("checkpoint", "level", 1)))
@@ -414,14 +451,18 @@ func _apply_level_unlocks(new_level: int) -> void:
 		unlock_bomb_slot(int(info["slot"]), int(info["ammo"]))
 
 
-func bank_unbanked_run_coins() -> int:
-	var delta: int = maxi(0, total_coins_collected - coins_banked_this_run)
-	if delta <= 0:
-		return 0
-	meta_coins += delta
-	coins_banked_this_run = total_coins_collected
+func add_dollar_bills(amount: int, count_toward_endless_run: bool = false) -> void:
+	if amount <= 0:
+		return
+	if count_toward_endless_run:
+		endless_bills_earned_this_run += amount
+	dollar_bills += amount
 	save_meta()
-	return delta
+
+
+func record_endless_floor_cleared(floor_num: int) -> void:
+	best_endless_floor = maxi(best_endless_floor, maxi(0, floor_num))
+	save_meta()
 
 
 func is_skin_owned(skin_id: String) -> bool:
@@ -432,10 +473,10 @@ func buy_skin(skin_id: String) -> bool:
 	if not SkinCatalog.has_skin(skin_id) or is_skin_owned(skin_id):
 		return false
 	var cost: int = SkinCatalog.get_cost(skin_id)
-	if meta_coins < cost:
+	if dollar_bills < cost:
 		return false
 	if cost > 0:
-		meta_coins -= cost
+		dollar_bills -= cost
 	owned_skins.append(skin_id)
 	equipped_skin = skin_id
 	save_meta()
@@ -463,14 +504,25 @@ func save_meta() -> void:
 
 func _write_meta_section(cfg: ConfigFile) -> void:
 	cfg.set_value("meta", "highest_stage_cleared", highest_stage_cleared)
-	cfg.set_value("meta", "meta_coins", meta_coins)
+	cfg.set_value("meta", "best_endless_floor", best_endless_floor)
+	cfg.set_value("meta", "dollar_bills", dollar_bills)
+	cfg.set_value("meta", "campaign_juggernaut_bill_claimed", campaign_juggernaut_bill_claimed)
+	cfg.set_value("meta", "campaign_king_bill_claimed", campaign_king_bill_claimed)
 	cfg.set_value("meta", "owned_skins", owned_skins.duplicate())
 	cfg.set_value("meta", "equipped_skin", equipped_skin)
 
 
 func _read_meta_section(cfg: ConfigFile) -> void:
 	highest_stage_cleared = maxi(highest_stage_cleared, int(cfg.get_value("meta", "highest_stage_cleared", 0)))
-	meta_coins = maxi(0, int(cfg.get_value("meta", "meta_coins", meta_coins)))
+	best_endless_floor = maxi(best_endless_floor, int(cfg.get_value("meta", "best_endless_floor", 0)))
+	campaign_juggernaut_bill_claimed = campaign_juggernaut_bill_claimed or bool(cfg.get_value("meta", "campaign_juggernaut_bill_claimed", false))
+	campaign_king_bill_claimed = campaign_king_bill_claimed or bool(cfg.get_value("meta", "campaign_king_bill_claimed", false))
+
+	if cfg.has_section_key("meta", "dollar_bills"):
+		dollar_bills = maxi(0, int(cfg.get_value("meta", "dollar_bills", dollar_bills)))
+	elif cfg.has_section_key("meta", "meta_coins"):
+		var legacy_meta_coins: int = maxi(0, int(cfg.get_value("meta", "meta_coins", 0)))
+		dollar_bills = ceili(float(legacy_meta_coins) / 50.0)
 
 	var saved_skins: Variant = cfg.get_value("meta", "owned_skins", [SkinCatalog.DEFAULT_SKIN_ID])
 	var normalized_skins: Array[String] = [SkinCatalog.DEFAULT_SKIN_ID]
@@ -494,7 +546,7 @@ func _load_meta_only() -> void:
 func _emit_all_state_signals() -> void:
 	stage_changed.emit(current_stage)
 	coins_changed.emit(coins)
-	meta_coins_changed.emit(meta_coins)
+	dollar_bills_changed.emit(dollar_bills)
 	skin_changed.emit(equipped_skin)
 	hp_changed.emit(hp, max_hp)
 	xp_changed.emit(level, xp, xp_to_next_level)

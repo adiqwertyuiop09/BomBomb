@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bdd6wmvtovtw6" path="res://scripts/skin_shop_panel.gd" id="1_xrsed"]
 [ext_resource type="Theme" uid="uid://rqj7pumrhv34" path="res://resources/ui/bombomb_theme.tres" id="2_jkap5"]
-[ext_resource type="Texture2D" uid="uid://di8c7rnpeiqds" path="res://assets/sprites/icon_coin.png" id="3_jkap5"]
+[ext_resource type="Texture2D" uid="uid://x1tnlwfc0iry" path="res://assets/sprites/icon_dollar_bill.png" id="3_jkap5"]
 
 [node name="SkinShopPanel" type="CanvasLayer" unique_id=1198460692]
 process_mode = 3
@@ -70,7 +70,7 @@ stretch_mode = 5
 [node name="CoinsCaption" type="Label" parent="Root/Center/Window/Body/Header/CoinsBadge" unique_id=242974571]
 layout_mode = 2
 theme_type_variation = &"HintLabel"
-text = "COINS"
+text = "BILLS"
 
 [node name="CoinsValue" type="Label" parent="Root/Center/Window/Body/Header/CoinsBadge" unique_id=1985102627]
 layout_mode = 2

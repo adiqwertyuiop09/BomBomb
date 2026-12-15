@@ -7,6 +7,7 @@ const MAIN_GAME_SCENE: String = "res://scenes/main.tscn"
 
 @onready var continue_button: Button = $Layout/LeftColumn/ButtonsBox/ContinueButton
 @onready var new_game_button: Button = $Layout/LeftColumn/ButtonsBox/NewGameButton
+@onready var endless_button: Button = $Layout/LeftColumn/ButtonsBox/EndlessButton
 @onready var skins_button: Button = $Layout/LeftColumn/ButtonsBox/SkinsButton
 @onready var tutorial_button: Button = $Layout/LeftColumn/ButtonsBox/TutorialButton
 @onready var settings_button: Button = $Layout/LeftColumn/ButtonsBox/SettingsButton
@@ -22,6 +23,7 @@ func _ready() -> void:
 
 	continue_button.pressed.connect(_on_continue_pressed)
 	new_game_button.pressed.connect(_on_new_game_pressed)
+	endless_button.pressed.connect(_on_endless_pressed)
 	skins_button.pressed.connect(_on_skins_pressed)
 	tutorial_button.pressed.connect(_on_tutorial_pressed)
 	settings_button.pressed.connect(_on_settings_pressed)
@@ -39,7 +41,7 @@ func _ready() -> void:
 
 
 func refresh_menu_state() -> void:
-	best_stage_label.text = "BEST STAGE  %d / %d" % [GameState.highest_stage_cleared, GameState.MAX_STAGE]
+	best_stage_label.text = "BEST STAGE %d / 10   •   ENDLESS BEST %d" % [GameState.highest_stage_cleared, GameState.best_endless_floor]
 
 	# With a save, CONTINUE is the main action and NEW GAME steps down to a
 	# regular button. Without one, PLAY is the main action.
@@ -61,11 +63,12 @@ func refresh_menu_state() -> void:
 
 
 func _menu_buttons() -> Array:
-	return [continue_button, new_game_button, skins_button, tutorial_button, settings_button, quit_button]
+	return [continue_button, new_game_button, endless_button, skins_button, tutorial_button, settings_button, quit_button]
 
 
 func _on_continue_pressed() -> void:
 	SfxManager.play("ui_click")
+	GameState.game_mode = GameState.GameMode.CAMPAIGN
 	if GameState.load_run():
 		if GameState.hp <= 0:
 			GameState.hp = GameState.max_hp
@@ -76,7 +79,14 @@ func _on_continue_pressed() -> void:
 
 func _on_new_game_pressed() -> void:
 	SfxManager.play("ui_click")
-	GameState.reset_run()
+	GameState.start_campaign_new_run()
+	get_tree().paused = false
+	get_tree().change_scene_to_file(MAIN_GAME_SCENE)
+
+
+func _on_endless_pressed() -> void:
+	SfxManager.play("ui_click")
+	GameState.start_endless_run()
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MAIN_GAME_SCENE)
 

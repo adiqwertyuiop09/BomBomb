@@ -35,7 +35,7 @@ const SKINS: Array[Dictionary] = [
 	{
 		"id": "hazmat",
 		"name": "HAZMAT OPS",
-		"cost": 250,
+		"cost": 5,
 		"description": "High-vis hazard yellow jacket & dark slate gear.",
 		"palette": {
 			"jacket_dark": Color("#9c7608"),
@@ -51,7 +51,7 @@ const SKINS: Array[Dictionary] = [
 	{
 		"id": "arctic",
 		"name": "ARCTIC RECON",
-		"cost": 400,
+		"cost": 10,
 		"description": "Crisp winter white & ice-blue coat.",
 		"palette": {
 			"jacket_dark": Color("#6b99c4"),
@@ -67,7 +67,7 @@ const SKINS: Array[Dictionary] = [
 	{
 		"id": "crimson",
 		"name": "CRIMSON RAIDER",
-		"cost": 600,
+		"cost": 15,
 		"description": "Deep crimson jacket & gold trim.",
 		"palette": {
 			"jacket_dark": Color("#63101a"),
@@ -83,7 +83,7 @@ const SKINS: Array[Dictionary] = [
 	{
 		"id": "viper",
 		"name": "SHADOW VIPER",
-		"cost": 850,
+		"cost": 25,
 		"description": "Dark charcoal stealth suit & emerald accents.",
 		"palette": {
 			"jacket_dark": Color("#1a2026"),
@@ -99,7 +99,7 @@ const SKINS: Array[Dictionary] = [
 	{
 		"id": "golden",
 		"name": "GOLDEN ACE",
-		"cost": 1200,
+		"cost": 40,
 		"description": "Royal gold & bronze champion gear.",
 		"palette": {
 			"jacket_dark": Color("#8f5f0c"),

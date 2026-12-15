@@ -2,12 +2,12 @@ class_name SkinShopPanel
 extends CanvasLayer
 ## Main Menu character-only skin shop modal.
 ## Styling comes from res://resources/ui/bombomb_theme.tres, matching
-## TutorialPanel and SettingsPanel. Purchases use persistent GameState.meta_coins
+## TutorialPanel and SettingsPanel. Purchases use persistent GameState.dollar_bills
 ## and live-update the TitleDiorama survivor runner via GameState.skin_changed.
 
 signal closed
 
-const TEX_COIN: Texture2D = preload("res://assets/sprites/icon_coin.png")
+const TEX_BILL: Texture2D = preload("res://assets/sprites/icon_dollar_bill.png")
 const GRID_COLUMNS: int = 2
 
 var _card_panels: Dictionary = {}       # skin_id -> PanelContainer
@@ -36,7 +36,7 @@ func _ready() -> void:
 	MenuFocus.chain(_focus_order())
 	_wire_grid_focus()
 
-	GameState.meta_coins_changed.connect(_on_meta_coins_changed)
+	GameState.dollar_bills_changed.connect(_on_dollar_bills_changed)
 	GameState.skin_changed.connect(_on_skin_changed)
 	refresh_shop_ui()
 
@@ -89,7 +89,7 @@ func close_panel() -> void:
 
 func refresh_shop_ui() -> void:
 	if coins_value_label != null:
-		coins_value_label.text = str(GameState.meta_coins)
+		coins_value_label.text = str(GameState.dollar_bills)
 
 	for skin in SkinCatalog.get_all_skins():
 		var skin_id: String = str(skin["id"])
@@ -121,8 +121,8 @@ func refresh_shop_ui() -> void:
 			btn.remove_theme_color_override("font_disabled_color")
 		else:
 			btn.text = "BUY %d" % cost
-			btn.icon = TEX_COIN
-			btn.disabled = GameState.meta_coins < cost
+			btn.icon = TEX_BILL
+			btn.disabled = GameState.dollar_bills < cost
 			btn.remove_theme_color_override("font_disabled_color")
 
 
@@ -287,7 +287,7 @@ func _on_skin_button_pressed(skin_id: String) -> void:
 		btn.grab_focus()
 
 
-func _on_meta_coins_changed(_amount: int) -> void:
+func _on_dollar_bills_changed(_amount: int) -> void:
 	if visible:
 		refresh_shop_ui()
 

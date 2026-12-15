@@ -135,6 +135,12 @@ theme_type_variation = &"PrimaryButton"
 text = "PLAY"
 alignment = 0
 
+[node name="EndlessButton" type="Button" parent="Layout/LeftColumn/ButtonsBox" unique_id=580690653]
+custom_minimum_size = Vector2(320, 44)
+layout_mode = 2
+text = "ENDLESS"
+alignment = 0
+
 [node name="SkinsButton" type="Button" parent="Layout/LeftColumn/ButtonsBox" unique_id=1572810623]
 custom_minimum_size = Vector2(320, 44)
 layout_mode = 2

@@ -44,6 +44,7 @@ const CHARGE_ANIM_SPEED_SCALE: float = 1.8
 
 var max_hp: int = 8
 var current_hp: int = 8
+var _bonus_hp: int = 0
 var xp_reward: int = 150
 var coin_reward: int = 150
 
@@ -79,8 +80,9 @@ var _rng := RandomNumberGenerator.new()
 @onready var contact_hitbox: Area2D = $ContactHitbox
 
 
-func setup(kind: BossKind, world_pos: Vector2, arena_ref: Arena, player_ref: Node2D, bombs_dict: Dictionary) -> void:
+func setup(kind: BossKind, world_pos: Vector2, arena_ref: Arena, player_ref: Node2D, bombs_dict: Dictionary, bonus_hp: int = 0) -> void:
 	boss_kind = kind
+	_bonus_hp = maxi(0, bonus_hp)
 	global_position = world_pos
 	_stuck_anchor_pos = world_pos
 	_stuck_timer = 0.0
@@ -92,6 +94,7 @@ func setup(kind: BossKind, world_pos: Vector2, arena_ref: Arena, player_ref: Nod
 		var start_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
 		_move_dir = _choose_patrol_direction(start_cell, true)
 		_last_decision_cell = start_cell
+	hp_updated.emit(get_boss_display_name(), current_hp, max_hp)
 
 
 func _ready() -> void:
@@ -144,7 +147,7 @@ func take_damage(amount: int = 1, is_frost: bool = false) -> void:
 	_flash_timer = 0.14
 	SfxManager.play("zombie_hit", 0.5, 0.85)
 
-	if boss_kind == BossKind.ABOMINATION_KING and not _is_enraged and current_hp > 0 and current_hp <= 7:
+	if boss_kind == BossKind.ABOMINATION_KING and not _is_enraged and current_hp > 0 and current_hp <= maxi(1, floori(float(max_hp) * 0.5)):
 		_enter_enraged_phase()
 
 	hp_updated.emit(get_boss_display_name(), current_hp, max_hp)
@@ -485,16 +488,16 @@ func _enter_enraged_phase() -> void:
 
 func _configure_boss_stats() -> void:
 	if boss_kind == BossKind.ABOMINATION_KING:
-		max_hp = 14
-		current_hp = 14
+		max_hp = 14 + _bonus_hp
+		current_hp = max_hp
 		xp_reward = 300
 		coin_reward = 250
 		_is_enraged = false
 		_summon_timer = 4.5
 		_shockwave_cooldown = 3.5
 	else:
-		max_hp = 8
-		current_hp = 8
+		max_hp = 8 + _bonus_hp
+		current_hp = max_hp
 		xp_reward = 150
 		coin_reward = 150
 		_jug_state = JuggernautState.PATROL

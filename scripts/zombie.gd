@@ -22,6 +22,7 @@ const VOLATILE_WARNING_DURATION: float = 0.35
 
 var current_hp: int = 1
 var _max_hp: int = 1
+var _speed_multiplier: float = 1.0
 var _move_dir: Vector2i = Vector2i.LEFT
 var _last_decision_cell := Vector2i(-999, -999)
 var _damage_cooldown: float = 0.0
@@ -48,7 +49,7 @@ var _rng := RandomNumberGenerator.new()
 @onready var contact_hitbox: Area2D = $ContactHitbox
 
 
-func setup(data: ZombieData, world_pos: Vector2, arena_ref: Arena, player_ref: Node2D, bombs_dict: Dictionary, bonus_hp: int = 0) -> void:
+func setup(data: ZombieData, world_pos: Vector2, arena_ref: Arena, player_ref: Node2D, bombs_dict: Dictionary, bonus_hp: int = 0, speed_mult: float = 1.0) -> void:
 	zombie_data = data
 	global_position = world_pos
 	_stuck_anchor_pos = world_pos
@@ -56,6 +57,7 @@ func setup(data: ZombieData, world_pos: Vector2, arena_ref: Arena, player_ref: N
 	_arena = arena_ref
 	_player_target = player_ref
 	_planted_bombs = bombs_dict
+	_speed_multiplier = maxf(0.1, speed_mult)
 	_apply_zombie_data(bonus_hp)
 	if _arena != null:
 		var start_cell: Vector2i = _arena.get_nearest_walkable_cell(global_position)
@@ -127,7 +129,7 @@ func _physics_process(delta: float) -> void:
 
 	_check_player_contact()
 
-	var base_speed: float = zombie_data.move_speed if zombie_data != null else 75.0
+	var base_speed: float = (zombie_data.move_speed if zombie_data != null else 75.0) * _speed_multiplier
 	var active_speed: float = base_speed
 
 	if _arena != null:

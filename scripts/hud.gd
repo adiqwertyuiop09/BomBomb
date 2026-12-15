@@ -53,6 +53,8 @@ var _slot_pulse_tweens: Dictionary = {}
 @onready var timer_label: Label = $Overlay/TopBar/TopRow/CenterGroup/TimerLabel
 @onready var zombie_count_label: Label = $Overlay/TopBar/TopRow/RightGroup/ZombieBadge/ZombieCountLabel
 @onready var coins_label: Label = $Overlay/TopBar/TopRow/RightGroup/CoinBadge/CoinsLabel
+@onready var bills_badge: HBoxContainer = $Overlay/TopBar/TopRow/RightGroup/BillsBadge
+@onready var bills_label: Label = $Overlay/TopBar/TopRow/RightGroup/BillsBadge/BillsLabel
 @onready var slots_row: HBoxContainer = $Overlay/BottomHotbar/SlotsRow
 @onready var ultimate_slot_panel: PanelContainer = $Overlay/BottomHotbar/SlotsRow/UltimateSlot
 @onready var ult_nuke_icon: TextureRect = $Overlay/BottomHotbar/SlotsRow/UltimateSlot/SlotContent/NukeIcon
@@ -110,6 +112,7 @@ func _ready() -> void:
 	GameState.bomb_slot_depleted.connect(_on_bomb_slot_depleted)
 	GameState.ultimate_charge_changed.connect(update_ultimate_charge)
 	GameState.skin_changed.connect(update_survivor_portrait)
+	GameState.dollar_bills_changed.connect(update_dollar_bills)
 	GameState.run_reset.connect(_on_run_reset)
 
 	sync_from_game_state()
@@ -148,6 +151,7 @@ func sync_from_game_state() -> void:
 	set_level_and_xp(GameState.level, GameState.get_xp_percent())
 	update_xp(GameState.xp, GameState.xp_to_next_level)
 	update_coins(GameState.coins)
+	update_dollar_bills(GameState.dollar_bills)
 	update_bomb_stats(GameState.max_bombs, GameState.blast_range)
 	update_ultimate_charge(GameState.ultimate_charge)
 	update_survivor_portrait(GameState.equipped_skin)
@@ -235,7 +239,8 @@ func update_xp(xp: int, xp_to_next: int) -> void:
 
 func set_stage(stage_num: int) -> void:
 	if stage_label != null:
-		stage_label.text = "STAGE %d" % stage_num
+		var prefix: String = "FLOOR" if GameState.game_mode == GameState.GameMode.ENDLESS else "STAGE"
+		stage_label.text = "%s %d" % [prefix, stage_num]
 
 
 func set_timer_seconds(total_seconds: int) -> void:
@@ -255,6 +260,13 @@ func set_zombie_count(count: int) -> void:
 func update_coins(amount: int) -> void:
 	if coins_label != null:
 		coins_label.text = str(maxi(0, amount))
+
+
+func update_dollar_bills(amount: int) -> void:
+	if bills_badge != null:
+		bills_badge.visible = (GameState.game_mode == GameState.GameMode.ENDLESS)
+	if bills_label != null:
+		bills_label.text = str(maxi(0, amount))
 
 
 func update_bomb_stats(max_bombs: int = 1, blast_range: int = 2) -> void:

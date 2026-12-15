@@ -89,12 +89,14 @@ func _ready() -> void:
 		pause_menu.restart_stage_requested.connect(_on_retry_stage_requested)
 		pause_menu.main_menu_requested.connect(_on_return_to_main_menu)
 
-	if GameState.has_saved_run() and GameState.load_run():
+	if GameState.game_mode == GameState.GameMode.ENDLESS:
+		start_stage(GameState.current_stage)
+	elif GameState.has_saved_run() and GameState.load_run():
 		if GameState.hp <= 0:
 			GameState.hp = GameState.max_hp
 		start_stage(GameState.current_stage)
 	else:
-		GameState.reset_run()
+		GameState.start_campaign_new_run()
 		start_stage(1)
 
 
@@ -155,8 +157,9 @@ func start_stage(stage_num: int) -> void:
 		hud.hide_boss_bar()
 
 	if arena != null:
+		var is_endless: bool = (GameState.game_mode == GameState.GameMode.ENDLESS)
 		var stage_brick_ratio: float = _brick_ratio_for_stage(stage_num)
-		var spawn_portal: bool = (stage_num < GameState.MAX_STAGE)
+		var spawn_portal: bool = true if is_endless else (stage_num < GameState.MAX_STAGE)
 		arena.generate_arena(stage_brick_ratio, spawn_portal)
 		if arena.exit_portal != null and not arena.exit_portal.portal_entered.is_connected(_on_exit_portal_entered):
 			arena.exit_portal.portal_entered.connect(_on_exit_portal_entered)
@@ -173,11 +176,14 @@ func start_stage(stage_num: int) -> void:
 
 
 func _brick_ratio_for_stage(stage_num: int) -> float:
-	if stage_num == 5:
+	var effective_stage: int = stage_num
+	if GameState.game_mode == GameState.GameMode.ENDLESS:
+		effective_stage = ((maxi(1, stage_num) - 1) % 10) + 1
+	if effective_stage == 5:
 		return 0.26
-	if stage_num == 10:
+	if effective_stage == 10:
 		return 0.20
-	if stage_num >= 6:
+	if effective_stage >= 6:
 		return 0.46
 	return 0.48
 
@@ -187,19 +193,28 @@ func _spawn_stage_encounter(stage_num: int) -> void:
 	if arena == null:
 		return
 
-	var wave: Array[ZombieData] = _build_stage_wave(stage_num)
+	var is_endless: bool = (GameState.game_mode == GameState.GameMode.ENDLESS)
+	var cycle: int = floori(float(maxi(1, stage_num) - 1) / 10.0) if is_endless else 0
+	var template_stage: int = ((maxi(1, stage_num) - 1) % 10) + 1 if is_endless else stage_num
+	var zombie_bonus_hp: int = cycle if is_endless else 0
+	var zombie_speed_mult: float = minf(1.45, 1.0 + float(cycle) * 0.08) if is_endless else 1.0
+
+	var wave: Array[ZombieData] = _build_endless_wave(stage_num, cycle, template_stage) if is_endless else _build_stage_wave(stage_num)
 	var container: Node = entities_root if entities_root != null else self
 	var excluded_cells: Array[Vector2i] = []
 
-	if stage_num in [5, 10] and BOSS_SCENE != null:
+	var should_spawn_boss: bool = (stage_num % 5 == 0) if is_endless else (stage_num in [5, 10])
+	if should_spawn_boss and BOSS_SCENE != null:
 		var boss_cell: Vector2i = arena.get_far_boss_spawn_cell()
 		if arena.is_interior_cell(boss_cell):
 			excluded_cells.append(boss_cell)
 			var boss := BOSS_SCENE.instantiate() as Boss
 			if boss != null:
-				var kind: Boss.BossKind = Boss.BossKind.ABOMINATION_KING if stage_num == 10 else Boss.BossKind.JUGGERNAUT
+				var is_king: bool = (stage_num % 10 == 0) if is_endless else (stage_num == 10)
+				var kind: Boss.BossKind = Boss.BossKind.ABOMINATION_KING if is_king else Boss.BossKind.JUGGERNAUT
+				var boss_bonus_hp: int = (cycle * 4) if is_endless else 0
 				container.add_child(boss)
-				boss.setup(kind, arena.grid_to_world(boss_cell), arena, player, _planted_bombs)
+				boss.setup(kind, arena.grid_to_world(boss_cell), arena, player, _planted_bombs, boss_bonus_hp)
 				boss.hp_updated.connect(_on_boss_hp_updated)
 				boss.died.connect(_on_boss_died)
 				boss.summon_minions_requested.connect(_on_boss_summon_minions)
@@ -210,7 +225,11 @@ func _spawn_stage_encounter(stage_num: int) -> void:
 					hud.show_boss_bar(boss.get_boss_display_name(), boss.current_hp, boss.max_hp)
 
 	if not wave.is_empty():
-		var spawn_cells: Array[Vector2i] = arena.get_valid_zombie_spawn_cells(wave.size(), 5.0, excluded_cells)
+		var raw_spawn_cells: Array[Vector2i] = arena.get_valid_zombie_spawn_cells(wave.size(), 5.0, excluded_cells)
+		var spawn_cells: Array[Vector2i] = []
+		for c in raw_spawn_cells:
+			if c not in spawn_cells:
+				spawn_cells.append(c)
 		spawn_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 			return Vector2(a - PLAYER_START_TILE).length_squared() > Vector2(b - PLAYER_START_TILE).length_squared()
 		)
@@ -227,22 +246,27 @@ func _spawn_stage_encounter(stage_num: int) -> void:
 		used_cells.append_array(excluded_cells)
 		used_cells.append_array(spawn_cells)
 
-		for i in range(ordered_wave.size()):
-			if spawn_cells.is_empty():
-				break
+		var spawn_count: int = mini(ordered_wave.size(), spawn_cells.size())
+		for i in range(spawn_count):
 			var data: ZombieData = ordered_wave[i]
-			var cell: Vector2i = spawn_cells[i % spawn_cells.size()]
+			var cell: Vector2i = spawn_cells[i]
 			if data != null and data.chases_player and Vector2(cell - PLAYER_START_TILE).length() < 6.0:
 				var far_replacement: Array[Vector2i] = arena.get_valid_zombie_spawn_cells(1, 6.0, used_cells)
 				if not far_replacement.is_empty():
 					cell = far_replacement[0]
 					used_cells.append(cell)
-			_spawn_single_zombie(data, cell, false)
+			_spawn_single_zombie(data, cell, false, zombie_bonus_hp, zombie_speed_mult)
 
 	arena.set_portal_unlocked(zombies_remaining <= 0)
 
 
-func _spawn_single_zombie(data: ZombieData, cell: Vector2i, is_summoned_minion: bool) -> Zombie:
+func _spawn_single_zombie(
+	data: ZombieData,
+	cell: Vector2i,
+	is_summoned_minion: bool,
+	bonus_hp: int = 0,
+	speed_mult: float = 1.0
+) -> Zombie:
 	if ZOMBIE_SCENE == null or arena == null:
 		return null
 	var zombie := ZOMBIE_SCENE.instantiate() as Zombie
@@ -250,13 +274,32 @@ func _spawn_single_zombie(data: ZombieData, cell: Vector2i, is_summoned_minion: 
 		return null
 	var container: Node = entities_root if entities_root != null else self
 	container.add_child(zombie)
-	zombie.setup(data, arena.grid_to_world(cell), arena, player, _planted_bombs, 0)
+	zombie.setup(data, arena.grid_to_world(cell), arena, player, _planted_bombs, bonus_hp, speed_mult)
 	zombie.died.connect(_on_zombie_died)
 	zombie.volatile_detonated.connect(_on_volatile_detonated)
 	zombies_remaining += 1
 	if is_summoned_minion:
 		_summoned_minions.append(zombie)
 	return zombie
+
+
+func _build_endless_wave(floor_num: int, cycle: int, template_stage: int) -> Array[ZombieData]:
+	var wave: Array[ZombieData] = []
+	if floor_num % 5 == 0:
+		# Odd boss floors (5, 15, 25...) spawn Juggernaut + scaling escorts;
+		# even boss floors (10, 20, 30...) spawn Abomination King (who summons minions).
+		if floor_num % 10 == 5:
+			var escort_count: int = 2 + mini(4, cycle * 2)
+			for i in range(escort_count):
+				wave.append(SPRINTER_DATA if (i >= 2 and i % 2 == 0) else SHAMBLER_DATA)
+		return wave
+
+	wave = _build_stage_wave(template_stage)
+	if cycle > 0:
+		_append_many(wave, SPRINTER_DATA, cycle)
+		for i in range(cycle):
+			wave.append(RIOT_BRUTE_DATA if i % 2 == 0 else VOLATILE_DATA)
+	return wave
 
 
 func _build_stage_wave(stage_num: int) -> Array[ZombieData]:
@@ -346,11 +389,15 @@ func _on_boss_summon_minions(use_sprinter: bool, count: int) -> void:
 		return
 
 	var data_to_use: ZombieData = SPRINTER_DATA if use_sprinter else SHAMBLER_DATA
+	var is_endless: bool = (GameState.game_mode == GameState.GameMode.ENDLESS)
+	var cycle: int = floori(float(maxi(1, GameState.current_stage) - 1) / 10.0) if is_endless else 0
+	var minion_bonus_hp: int = cycle if is_endless else 0
+	var minion_speed_mult: float = minf(1.45, 1.0 + float(cycle) * 0.08) if is_endless else 1.0
 	for _i in range(to_spawn):
 		var pick_idx: int = _shake_rng.randi_range(0, candidate_cells.size() - 1)
 		var chosen_cell: Vector2i = candidate_cells[pick_idx]
 		candidate_cells.remove_at(pick_idx)
-		_spawn_single_zombie(data_to_use, chosen_cell, true)
+		_spawn_single_zombie(data_to_use, chosen_cell, true, minion_bonus_hp, minion_speed_mult)
 		if candidate_cells.is_empty():
 			break
 
@@ -381,8 +428,30 @@ func _on_boss_died(boss: Boss) -> void:
 	if active_boss == boss:
 		active_boss = null
 
+	var popup_pos: Vector2 = boss.global_position if boss != null else (player.global_position if player != null else Vector2(576.0, 324.0))
+
+	if GameState.game_mode == GameState.GameMode.ENDLESS:
+		GameState.add_dollar_bills(3, true)
+		_show_bills_popup(popup_pos, "+3 BILLS!")
+		zombies_remaining = maxi(0, zombies_remaining - 1)
+		if hud != null:
+			hud.set_zombie_count(zombies_remaining)
+		if zombies_remaining == 0 and arena != null:
+			arena.set_portal_unlocked(true)
+		return
+
+	# Campaign mode one-time boss bill milestones.
+	if boss != null and boss.boss_kind == Boss.BossKind.JUGGERNAUT:
+		if not GameState.campaign_juggernaut_bill_claimed:
+			GameState.campaign_juggernaut_bill_claimed = true
+			GameState.add_dollar_bills(3, false)
+			_show_bills_popup(popup_pos, "+3 BILLS!")
+
 	# Defeating the Stage 10 Abomination King wins the entire campaign!
 	if boss != null and boss.boss_kind == Boss.BossKind.ABOMINATION_KING:
+		if not GameState.campaign_king_bill_claimed:
+			GameState.campaign_king_bill_claimed = true
+			GameState.add_dollar_bills(7, false)
 		_handle_campaign_victory(boss)
 		return
 
@@ -391,6 +460,39 @@ func _on_boss_died(boss: Boss) -> void:
 		hud.set_zombie_count(zombies_remaining)
 	if zombies_remaining == 0 and arena != null:
 		arena.set_portal_unlocked(true)
+
+
+func _show_bills_popup(world_pos: Vector2, text: String) -> void:
+	var holder := Node2D.new()
+	holder.global_position = world_pos + Vector2(0.0, -28.0)
+	holder.z_index = 16
+
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.position = Vector2(-90.0, -12.0)
+	lbl.custom_minimum_size = Vector2(180.0, 24.0)
+
+	var settings := LabelSettings.new()
+	settings.font_size = 16
+	settings.font_color = Color("#7de08f")
+	settings.outline_size = 3
+	settings.outline_color = Color("#090d12")
+	lbl.label_settings = settings
+
+	holder.add_child(lbl)
+	add_child(holder)
+
+	holder.scale = Vector2(0.75, 0.75)
+	var pop_tw: Tween = holder.create_tween()
+	pop_tw.tween_property(holder, "scale", Vector2(1.18, 1.18), 0.14)
+	pop_tw.tween_property(holder, "scale", Vector2.ONE, 0.10)
+
+	var move_tw: Tween = holder.create_tween()
+	move_tw.set_parallel(true)
+	move_tw.tween_property(holder, "position:y", holder.position.y - 38.0, 1.35)
+	move_tw.tween_property(holder, "modulate:a", 0.0, 0.45).set_delay(0.90)
+	move_tw.chain().tween_callback(holder.queue_free)
 
 
 func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
@@ -437,7 +539,6 @@ func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 
 	SfxManager.play("victory")
 	GameState.record_stage_cleared(GameState.MAX_STAGE)
-	GameState.bank_unbanked_run_coins()
 	GameState.clear_active_run_checkpoint()
 
 	# Pause gameplay before displaying victory.tscn
@@ -495,8 +596,18 @@ func _on_exit_portal_entered() -> void:
 		hud.set_timer_active(false)
 
 	var cleared_stage: int = GameState.current_stage
+	if GameState.game_mode == GameState.GameMode.ENDLESS:
+		GameState.add_dollar_bills(1, true)
+		GameState.record_endless_floor_cleared(cleared_stage)
+		var next_floor: int = cleared_stage + 1
+		if cleared_stage % 2 == 0 and supply_shop != null:
+			_pending_next_stage = next_floor
+			call_deferred("_open_supply_shop_deferred", cleared_stage)
+		else:
+			call_deferred("start_stage", next_floor)
+		return
+
 	GameState.record_stage_cleared(cleared_stage)
-	GameState.bank_unbanked_run_coins()
 
 	if cleared_stage >= GameState.MAX_STAGE:
 		_handle_campaign_victory()
@@ -530,7 +641,8 @@ func _on_supply_shop_continue() -> void:
 		return
 	_is_shop_open = false
 	GameState.current_stage = _pending_next_stage
-	GameState.save_run()
+	if GameState.game_mode == GameState.GameMode.CAMPAIGN:
+		GameState.save_run()
 	start_stage(_pending_next_stage)
 
 
@@ -750,8 +862,10 @@ func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, 
 	if _is_game_over or (not is_victory and _is_transitioning):
 		return
 	_is_game_over = true
-	GameState.bank_unbanked_run_coins()
-	if not is_victory:
+	if GameState.game_mode == GameState.GameMode.ENDLESS:
+		GameState.reset_powerups(false)
+		GameState.record_endless_floor_cleared(maxi(0, GameState.current_stage - 1))
+	elif not is_victory:
 		GameState.reset_powerups(true)
 	position = Vector2.ZERO
 	_shake_timer = 0.0
@@ -778,17 +892,23 @@ func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, 
 
 func _on_retry_stage_requested() -> void:
 	get_tree().paused = false
+	if GameState.game_mode == GameState.GameMode.ENDLESS:
+		GameState.start_endless_run()
+		start_stage(1)
+		return
 	if GameState.has_saved_run() and GameState.load_run():
 		GameState.hp = GameState.max_hp
 		GameState.save_run()
 		start_stage(GameState.current_stage)
 	else:
-		GameState.reset_run()
+		GameState.start_campaign_new_run()
 		start_stage(1)
 
 
 func _on_new_run_requested() -> void:
 	get_tree().paused = false
+	if GameState.game_mode == GameState.GameMode.ENDLESS:
+		GameState.start_endless_run()
 	start_stage(1)
 
 

@@ -18,8 +18,11 @@ const REASON_TEXT: Dictionary = {
 
 @onready var title_label: Label = $Root/Layout/Column/TitleLabel
 @onready var reason_label: Label = $Root/Layout/Column/ReasonLabel
+@onready var stage_title_label: Label = $Root/Layout/Column/Stats/StageStat/StageTitle
 @onready var stage_value_label: Label = $Root/Layout/Column/Stats/StageStat/StageValue
 @onready var coins_value_label: Label = $Root/Layout/Column/Stats/CoinsStat/CoinValueGroup/CoinsValue
+@onready var bills_stat: VBoxContainer = $Root/Layout/Column/Stats/BillsStat
+@onready var bills_value_label: Label = $Root/Layout/Column/Stats/BillsStat/BillValueGroup/BillsValue
 @onready var retry_stage_button: Button = $Root/Layout/Column/ButtonsBox/RetryStageButton
 @onready var new_run_button: Button = $Root/Layout/Column/ButtonsBox/NewRunButton
 @onready var main_menu_button: Button = $Root/Layout/Column/ButtonsBox/MainMenuButton
@@ -34,20 +37,27 @@ func _ready() -> void:
 
 
 func show_game_over(stage_reached: int, coins_earned: int, reason_text: String = "DEFEATED IN THE ARENA", is_victory: bool = false) -> void:
+	var is_endless: bool = (GameState.game_mode == GameState.GameMode.ENDLESS)
 	title_label.text = "ARENA CLEARED" if is_victory else "GAME OVER"
 	title_label.theme_type_variation = &"AccentTitleLabel" if is_victory else &"DangerTitleLabel"
 	reason_label.text = str(REASON_TEXT.get(reason_text, reason_text))
+	stage_title_label.text = "FLOOR" if is_endless else "STAGE"
 	stage_value_label.text = str(maxi(1, stage_reached))
 	coins_value_label.text = str(maxi(0, coins_earned))
 
-	# After a win there is no stage to retry, so NEW RUN takes the lead.
-	retry_stage_button.visible = not is_victory
-	new_run_button.theme_type_variation = &"PrimaryButton" if is_victory else &""
-	new_run_button.custom_minimum_size.y = 52.0 if is_victory else 44.0
+	bills_stat.visible = is_endless
+	bills_value_label.text = str(maxi(0, GameState.endless_bills_earned_this_run))
+
+	# After a win or in Endless mode there is no stage retry, so primary button leads.
+	var hide_retry: bool = is_victory or is_endless
+	retry_stage_button.visible = not hide_retry
+	new_run_button.text = "PLAY AGAIN" if is_endless else "NEW RUN"
+	new_run_button.theme_type_variation = &"PrimaryButton" if hide_retry else &""
+	new_run_button.custom_minimum_size.y = 52.0 if hide_retry else 44.0
 
 	visible = true
 	MenuFocus.chain(_menu_buttons())
-	(new_run_button if is_victory else retry_stage_button).grab_focus()
+	(new_run_button if hide_retry else retry_stage_button).grab_focus()
 
 
 func hide_overlay() -> void:
@@ -77,7 +87,10 @@ func _on_new_run_pressed() -> void:
 	SfxManager.play("ui_click")
 	visible = false
 	get_tree().paused = false
-	GameState.reset_run()
+	if GameState.game_mode == GameState.GameMode.ENDLESS:
+		GameState.start_endless_run()
+	else:
+		GameState.start_campaign_new_run()
 	new_run_requested.emit()
 
 

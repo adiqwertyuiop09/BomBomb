@@ -58,8 +58,10 @@ func _input(event: InputEvent) -> void:
 func open_shop(cleared_stage: int) -> void:
 	_is_closing = false
 	_opened_at_ms = Time.get_ticks_msec()
-	_next_checkpoint_stage = mini(cleared_stage + 1, GameState.MAX_STAGE)
-	header_label.text = "STAGE %d CLEARED" % cleared_stage
+	var is_endless: bool = (GameState.game_mode == GameState.GameMode.ENDLESS)
+	_next_checkpoint_stage = (cleared_stage + 1) if is_endless else mini(cleared_stage + 1, GameState.MAX_STAGE)
+	header_label.text = ("FLOOR %d CLEARED" if is_endless else "STAGE %d CLEARED") % cleared_stage
+	continue_button.text = "NEXT FLOOR" if is_endless else "NEXT STAGE"
 	refresh_shop_ui()
 	visible = true
 	# NEXT STAGE first, so mashing ENTER after a stage never spends coins.

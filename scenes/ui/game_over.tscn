@@ -2,7 +2,8 @@
 
 [ext_resource type="Script" uid="uid://dlcnnsj2h3o0f" path="res://scripts/game_over.gd" id="1_fu4wh"]
 [ext_resource type="Texture2D" uid="uid://di8c7rnpeiqds" path="res://assets/sprites/icon_coin.png" id="2_x6o8e"]
-[ext_resource type="Theme" path="res://resources/ui/bombomb_theme.tres" id="3_theme"]
+[ext_resource type="Theme" uid="uid://rqj7pumrhv34" path="res://resources/ui/bombomb_theme.tres" id="3_theme"]
+[ext_resource type="Texture2D" uid="uid://x1tnlwfc0iry" path="res://assets/sprites/icon_dollar_bill.png" id="4_vfrx6"]
 
 [sub_resource type="Gradient" id="Gradient_shade"]
 offsets = PackedFloat32Array(0, 0.32, 0.6)
@@ -123,6 +124,34 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="CoinsValue" type="Label" parent="Root/Layout/Column/Stats/CoinsStat/CoinValueGroup" unique_id=664956211]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "0"
+
+[node name="BillsStat" type="VBoxContainer" parent="Root/Layout/Column/Stats" unique_id=687520277]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="BillsTitle" type="Label" parent="Root/Layout/Column/Stats/BillsStat" unique_id=1956709089]
+layout_mode = 2
+theme_type_variation = &"HintLabel"
+text = "BILLS"
+
+[node name="BillValueGroup" type="HBoxContainer" parent="Root/Layout/Column/Stats/BillsStat" unique_id=168660083]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BillIcon" type="TextureRect" parent="Root/Layout/Column/Stats/BillsStat/BillValueGroup" unique_id=2116420198]
+texture_filter = 1
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("4_vfrx6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BillsValue" type="Label" parent="Root/Layout/Column/Stats/BillsStat/BillValueGroup" unique_id=286574540]
 layout_mode = 2
 theme_type_variation = &"HeadingLabel"
 text = "0"
