@@ -10,6 +10,15 @@
 [ext_resource type="PackedScene" uid="uid://dhgllrv74mi5f" path="res://scenes/ui/pause_menu.tscn" id="8_tipki"]
 [ext_resource type="Script" path="res://scripts/horror_vignette.gd" id="9_vign"]
 [ext_resource type="Shader" path="res://assets/shaders/horror_vignette.gdshader" id="10_vign"]
+[ext_resource type="Script" path="res://scripts/blood_screen.gd" id="11_blood"]
+[ext_resource type="Shader" path="res://assets/shaders/blood_screen.gdshader" id="12_blood"]
+[ext_resource type="Texture2D" path="res://assets/sprites/gore/blood_screen.png" id="13_blood"]
+[ext_resource type="Texture2D" path="res://assets/sprites/gore/blood_screen_timing.png" id="14_blood"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_blood"]
+shader = ExtResource("12_blood")
+shader_parameter/elapsed = 0.0
+shader_parameter/timing_map = ExtResource("14_blood")
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_vign"]
 shader = ExtResource("10_vign")
@@ -49,6 +58,22 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="HUD" parent="." unique_id=2041625178 instance=ExtResource("4_o6xl0")]
+
+[node name="BloodScreen" type="CanvasLayer" parent="."]
+layer = 15
+visible = false
+script = ExtResource("11_blood")
+
+[node name="Overlay" type="TextureRect" parent="BloodScreen"]
+material = SubResource("ShaderMaterial_blood")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("13_blood")
+expand_mode = 1
 
 [node name="GameOver" parent="." unique_id=560165236 instance=ExtResource("5_tbgi4")]
 

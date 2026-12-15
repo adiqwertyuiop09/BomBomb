@@ -4,6 +4,24 @@ extends Node2D
 ## burst on a kill. main.gd adds it to the arena between the floor and the
 ## walls, so it can never cover walls, the exit portal, pickups, bombs or
 ## anything alive. Purely visual: nothing here has collision or a group.
+## Art is from SpriteCook; asset IDs are in assets/sprites/gore/spritecook-assets.json.
+
+const TEX_SPLAT: Texture2D = preload("res://assets/sprites/gore/blood_splat.png")
+const TEX_DROPS: Texture2D = preload("res://assets/sprites/gore/blood_drops.png")
+const TEX_GIBS: Texture2D = preload("res://assets/sprites/gore/gibs.png")
+const TEX_SCORCH: Texture2D = preload("res://assets/sprites/gore/scorch.png")
+const TEX_POOLS: Array[Texture2D] = [
+	preload("res://assets/sprites/gore/blood_pool_1.png"),
+	preload("res://assets/sprites/gore/blood_pool_2.png"),
+	preload("res://assets/sprites/gore/blood_pool_3.png"),
+]
+const SPLAT_FRAMES: int = 6
+const SPLAT_TIME: float = 0.36
+## Slower on a boss hit, so the blood outlasts the blast that caused it.
+const HIT_SPLAT_TIME: float = 0.75
+const HIT_SPLAT_Z: int = 5
+const DROP_FRAMES: int = 6
+const GIB_FRAMES: int = 8
 
 const MAX_CORPSES: int = 18
 const MAX_POOLS: int = 35
@@ -17,10 +35,9 @@ const EARLY_FADE: float = 0.25
 const SCORCH_HOLD: float = 6.0
 const SCORCH_FADE: float = 4.0
 
-const MIST_COLORS: Array[Color] = [Color("#8a0303"), Color("#b81414"), Color("#4a0000")]
-const GIB_COLORS: Array[Color] = [Color("#d9ccaa"), Color("#a83232"), Color("#6e1414"), Color("#c9b78f")]
-const POOL_COLORS: Array[Color] = [Color("#4a0000"), Color("#5c0505"), Color("#3a0000"), Color("#6b0808")]
-const SCORCH_COLOR := Color(0.03, 0.025, 0.03, 0.34)
+## Darkens pools so the body on top still stands out.
+const POOL_TINT := Color(0.8, 0.75, 0.75, 0.92)
+const SCORCH_TINT := Color(1.0, 1.0, 1.0, 0.75)
 ## Particles fly above the action, then drop to floor level once they land.
 const AIRBORNE_Z: int = 4
 
@@ -32,14 +49,12 @@ var _scorch_root := Node2D.new()
 var _pool_root := Node2D.new()
 var _corpse_root := Node2D.new()
 var _burst_root := Node2D.new()
-var _gib_texture: ImageTexture = null
 
 
 func _ready() -> void:
 	# Draw order: scorch marks, then blood, then bodies, then particles.
 	for root: Node2D in [_scorch_root, _pool_root, _corpse_root, _burst_root]:
 		add_child(root)
-	_gib_texture = _make_gib_texture()
 	SettingsManager.settings_changed.connect(_on_settings_changed)
 
 
@@ -49,7 +64,7 @@ func _on_settings_changed() -> void:
 		_clear([_corpses, _pools, _bursts])
 
 
-## Blood mist and flying chunks. size is 1.0 for a zombie, larger for bosses.
+## Blood splat, flying droplets and chunks. size is 1.0 for a zombie, larger for bosses.
 func burst(world_pos: Vector2, size: float = 1.0) -> void:
 	if not SettingsManager.gore_effects_enabled:
 		return
@@ -58,18 +73,10 @@ func burst(world_pos: Vector2, size: float = 1.0) -> void:
 	holder.global_position = world_pos
 	holder.z_index = AIRBORNE_Z
 
-	var mist: CPUParticles2D = _make_burst_particles(roundi(34.0 * size), MIST_COLORS)
-	mist.emission_sphere_radius = 6.0 * size
-	mist.initial_velocity_min = 90.0
-	mist.initial_velocity_max = 270.0 * size
-	mist.damping_min = 420.0
-	mist.damping_max = 620.0
-	mist.scale_amount_min = 2.0
-	mist.scale_amount_max = 4.0
-	holder.add_child(mist)
+	_add_splat(holder, roundf(size), SPLAT_TIME)
+	var drops: CPUParticles2D = _add_drops(holder, roundi(16.0 * size), 6.0 * size)
 
-	var gibs: CPUParticles2D = _make_burst_particles(roundi(randi_range(4, 6) * size), GIB_COLORS)
-	gibs.texture = _gib_texture
+	var gibs: CPUParticles2D = _make_burst_particles(roundi(randi_range(4, 6) * size), TEX_GIBS, GIB_FRAMES)
 	gibs.emission_sphere_radius = 4.0 * size
 	gibs.direction = Vector2.UP
 	gibs.spread = 75.0
@@ -79,18 +86,16 @@ func burst(world_pos: Vector2, size: float = 1.0) -> void:
 	gibs.angle_max = 360.0
 	gibs.angular_velocity_min = -540.0
 	gibs.angular_velocity_max = 540.0
-	gibs.scale_amount_min = 1.0
-	gibs.scale_amount_max = 1.5
 	holder.add_child(gibs)
 
-	mist.emitting = true
+	drops.emitting = true
 	gibs.emitting = true
 
 	# Freezing the particles mid-life leaves them lying where they landed.
 	var tw: Tween = holder.create_tween()
 	tw.tween_interval(0.5)
 	tw.tween_callback(func() -> void:
-		mist.speed_scale = 0.0
+		drops.speed_scale = 0.0
 		gibs.speed_scale = 0.0
 		holder.z_index = 0)
 	tw.tween_interval(2.2)
@@ -99,12 +104,75 @@ func burst(world_pos: Vector2, size: float = 1.0) -> void:
 	_track(_bursts, holder, MAX_BURSTS)
 
 
+## Blood from a boss that was hurt but not killed. The splat rides on the boss;
+## the spray and the pool left behind grow as its health bar empties.
+func boss_hit(boss: Boss, damage: int, health_ratio: float) -> void:
+	if not SettingsManager.gore_effects_enabled:
+		return
+	var wound: float = 1.0 - clampf(health_ratio, 0.0, 1.0)
+	var chest := Vector2(0.0, boss.visual_sprite.offset.y * 0.5)
+
+	var rider := Node2D.new()
+	rider.position = chest
+	rider.z_index = HIT_SPLAT_Z
+	boss.add_child(rider)
+	var splat: Sprite2D = _add_splat(rider, 2.0 if damage >= 3 else 1.0, HIT_SPLAT_TIME)
+	splat.tree_exited.connect(rider.queue_free)
+	# _bursts lets clear_all and the Gore Effects toggle remove it too.
+	_track(_bursts, rider, MAX_BURSTS)
+
+	var holder := Node2D.new()
+	_burst_root.add_child(holder)
+	holder.global_position = boss.global_position + chest
+	holder.z_index = HIT_SPLAT_Z
+	var drops: CPUParticles2D = _add_drops(holder, roundi(lerpf(10.0, 30.0, wound)) + damage * 3, 14.0)
+	drops.emitting = true
+	var tw: Tween = holder.create_tween()
+	tw.tween_interval(0.5)
+	tw.tween_callback(func() -> void:
+		drops.speed_scale = 0.0
+		holder.z_index = 0)
+	tw.tween_interval(2.2)
+	tw.tween_property(holder, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(holder.queue_free)
+	_track(_bursts, holder, MAX_BURSTS)
+
+	_spawn_pool(boss.global_position, lerpf(0.5, 1.0, wound))
+
+
+func _add_splat(parent: Node2D, splat_scale: float, time: float) -> Sprite2D:
+	var splat := Sprite2D.new()
+	splat.texture = TEX_SPLAT
+	splat.hframes = SPLAT_FRAMES
+	splat.rotation = (randi() % 4) * PI * 0.5
+	splat.scale = Vector2.ONE * splat_scale
+	parent.add_child(splat)
+	var tw: Tween = splat.create_tween()
+	tw.tween_property(splat, "frame", SPLAT_FRAMES - 1, time)
+	tw.tween_callback(splat.queue_free)
+	return splat
+
+
+func _add_drops(parent: Node2D, amount: int, radius: float) -> CPUParticles2D:
+	var drops: CPUParticles2D = _make_burst_particles(amount, TEX_DROPS, DROP_FRAMES)
+	drops.emission_sphere_radius = radius
+	drops.initial_velocity_min = 110.0
+	drops.initial_velocity_max = 290.0
+	drops.damping_min = 420.0
+	drops.damping_max = 620.0
+	parent.add_child(drops)
+	return drops
+
+
 ## Leaves the sprite's current pose on the floor in a spreading pool of blood.
 func drop_corpse(source: AnimatedSprite2D, size: float = 1.0) -> void:
 	if not SettingsManager.gore_effects_enabled or source == null or source.sprite_frames == null:
 		return
 	var pos: Vector2 = source.get_parent().global_position
-	_spawn_pool(pos, size)
+	_spawn_pool(pos)
+	if size > 1.0:
+		_spawn_pool(pos + Vector2(-22.0, 6.0))
+		_spawn_pool(pos + Vector2(22.0, -4.0))
 
 	var corpse := Sprite2D.new()
 	corpse.texture = source.sprite_frames.get_frame_texture(source.animation, source.frame)
@@ -130,7 +198,16 @@ func drop_corpse(source: AnimatedSprite2D, size: float = 1.0) -> void:
 
 ## Not gore, so it ignores the Gore Effects setting.
 func add_scorch(world_pos: Vector2, size: float = 1.0) -> void:
-	var mark: Node2D = _make_blotch(_scorch_root, world_pos, 9, 15.0 * size, 18.0 * size, [SCORCH_COLOR])
+	_spawn_scorch(world_pos)
+	if size > 1.0:
+		# Bigger blasts get a ring of extra marks rather than one stretched sprite.
+		for i in range(8):
+			var angle: float = TAU * float(i) / 8.0 + randf_range(-0.25, 0.25)
+			_spawn_scorch(world_pos + Vector2.from_angle(angle) * randf_range(20.0, 26.0) * size)
+
+
+func _spawn_scorch(world_pos: Vector2) -> void:
+	var mark: Sprite2D = _make_decal(_scorch_root, TEX_SCORCH, world_pos, SCORCH_TINT)
 	var tw: Tween = mark.create_tween()
 	tw.tween_interval(SCORCH_HOLD)
 	tw.tween_property(mark, "modulate:a", 0.0, SCORCH_FADE)
@@ -150,37 +227,29 @@ func _clear(lists: Array) -> void:
 		list.clear()
 
 
-func _spawn_pool(world_pos: Vector2, size: float) -> void:
-	var pool: Node2D = _make_blotch(_pool_root, world_pos, randi_range(4, 5), 15.0 * size, 22.0 * size, POOL_COLORS)
-	pool.modulate.a = 0.88
-	pool.scale = Vector2(0.3, 0.3)
+func _spawn_pool(world_pos: Vector2, size: float = 1.0) -> void:
+	var pool: Sprite2D = _make_decal(_pool_root, TEX_POOLS.pick_random(), world_pos, POOL_TINT)
+	pool.scale = Vector2.ONE * 0.3 * size
 	var tw: Tween = pool.create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(pool, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pool, "scale", Vector2.ONE * size, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_track(_pools, pool, MAX_POOLS)
 
 
-## An irregular patch made of overlapping rectangles snapped to 2 px.
-func _make_blotch(parent: Node2D, world_pos: Vector2, count: int, spread: float, rect_size: float, colors: Array) -> Node2D:
-	var blotch := Node2D.new()
-	parent.add_child(blotch)
-	blotch.global_position = world_pos
-	for i in range(count):
-		var rect := ColorRect.new()
-		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rect.color = colors[randi() % colors.size()]
-		rect.size = Vector2(
-			snappedf(rect_size * randf_range(0.5, 1.5), 2.0),
-			snappedf(rect_size * randf_range(0.3, 1.0), 2.0)
-		)
-		# The first rectangle sits in the middle so the rest always overlap it.
-		var offset := Vector2.ZERO if i == 0 else Vector2(randf_range(-spread, spread), randf_range(-spread, spread) * 0.75)
-		rect.position = (offset - rect.size * 0.5).snappedf(2.0)
-		blotch.add_child(rect)
-	return blotch
+## A floor sprite, randomly mirrored so repeats are harder to spot.
+func _make_decal(parent: Node2D, texture: Texture2D, world_pos: Vector2, tint: Color) -> Sprite2D:
+	var decal := Sprite2D.new()
+	decal.texture = texture
+	decal.flip_h = randf() < 0.5
+	decal.flip_v = randf() < 0.5
+	decal.modulate = tint
+	parent.add_child(decal)
+	decal.global_position = world_pos.round()
+	return decal
 
 
-func _make_burst_particles(amount: int, colors: Array[Color]) -> CPUParticles2D:
+## Each particle shows one random frame from a horizontal strip.
+func _make_burst_particles(amount: int, strip: Texture2D, frames: int) -> CPUParticles2D:
 	var p := CPUParticles2D.new()
 	p.emitting = false
 	p.one_shot = true
@@ -191,15 +260,13 @@ func _make_burst_particles(amount: int, colors: Array[Color]) -> CPUParticles2D:
 	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
 	p.spread = 180.0
 	p.gravity = Vector2.ZERO
-	# Hard colour steps: each particle picks one exact shade.
-	var ramp := Gradient.new()
-	ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-	var offsets := PackedFloat32Array()
-	for i in range(colors.size()):
-		offsets.append(float(i) / float(colors.size()))
-	ramp.offsets = offsets
-	ramp.colors = PackedColorArray(colors)
-	p.color_initial_ramp = ramp
+	p.texture = strip
+	var mat := CanvasItemMaterial.new()
+	mat.particles_animation = true
+	mat.particles_anim_h_frames = frames
+	mat.particles_anim_v_frames = 1
+	p.material = mat
+	p.anim_offset_max = 1.0
 	return p
 
 
@@ -212,17 +279,6 @@ func _track(list: Array[Node2D], node: Node2D, cap: int) -> void:
 		var tw: Tween = oldest.create_tween()
 		tw.tween_property(oldest, "modulate:a", 0.0, EARLY_FADE)
 		tw.tween_callback(oldest.queue_free)
-
-
-static func _make_gib_texture() -> ImageTexture:
-	# 6x4 chunk: lit top edge, shaded underside, chipped corners.
-	var img := Image.create(6, 4, false, Image.FORMAT_RGBA8)
-	for y in range(4):
-		for x in range(6):
-			var is_corner: bool = (x == 0 and y == 0) or (x == 5 and y == 3) or (x == 5 and y == 0)
-			var shade: float = 1.0 if y < 2 else 0.6
-			img.set_pixel(x, y, Color(shade, shade, shade, 0.0 if is_corner else 1.0))
-	return ImageTexture.create_from_image(img)
 
 
 ## Lethal hit: flat white, then crimson, 0.08 s in total, then on_done.

@@ -1,0 +1,37 @@
+[
+  {
+    "label": "blood_pool_1",
+    "asset_id": "527faf9a-3081-4e98-8f88-a8631cec8856",
+    "sha12": "e20650583661"
+  },
+  {
+    "label": "blood_pool_2",
+    "asset_id": "c50061ab-bdf2-4007-9dd6-e9bdf0c07252",
+    "sha12": "a9a245f350ec"
+  },
+  {
+    "label": "blood_pool_3",
+    "asset_id": "bbe432a6-a2bc-4ead-88b8-6a37009f9379",
+    "sha12": "42516cf3d33f"
+  },
+  {
+    "label": "gibs",
+    "asset_id": "9c18e7f8-8e34-443b-9b29-1fd38890c174",
+    "sha12": "3cbe21194afc"
+  },
+  {
+    "label": "blood_splat",
+    "asset_id": "9a4793a9-5a75-4abf-a12d-52597f0d12b9",
+    "sha12": "10b1cde78dc0"
+  },
+  {
+    "label": "scorch",
+    "asset_id": "e5a7762a-bd70-4703-a105-69479fa3e7b9",
+    "sha12": "ac205f17dd5e"
+  },
+  {
+    "label": "blood_screen",
+    "asset_id": "5bb29d3d-9584-4c27-b9d5-45f3a1c1bd1c",
+    "sha12": "eaa5781c9e7c"
+  }
+]

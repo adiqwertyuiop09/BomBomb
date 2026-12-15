@@ -7,6 +7,8 @@ const SHOP_AFTER_STAGES: Array[int] = [2, 4, 6, 8]
 const MAX_ACTIVE_MINIONS: int = 4
 ## Gore size of a boss next to a regular zombie.
 const BOSS_GORE_SCALE: float = 1.6
+## How long the blood on the screen is seen before Game Over covers it.
+const DEATH_BLOOD_DELAY: float = 1.1
 
 const BOMB_SCENE: PackedScene = preload("res://scenes/entities/bomb.tscn")
 const EXPLOSION_SCENE: PackedScene = preload("res://scenes/entities/explosion.tscn")
@@ -30,6 +32,7 @@ var _summoned_minions: Array[Zombie] = []
 var _planted_bombs: Dictionary = {}
 var _active_bill_popups: Array[Node2D] = []
 var _is_game_over: bool = false
+var _game_over_tween: Tween = null
 var _is_transitioning: bool = false
 var _is_shop_open: bool = false
 var _pending_next_stage: int = 1
@@ -49,6 +52,7 @@ var _shake_rng := RandomNumberGenerator.new()
 @onready var pause_menu: PauseMenu = $PauseMenu
 @onready var world_camera: Camera2D = $WorldCamera
 @onready var vignette: HorrorVignette = $HorrorVignette
+@onready var blood_screen: BloodScreen = $BloodScreen
 
 
 func _ready() -> void:
@@ -154,6 +158,10 @@ func start_stage(stage_num: int) -> void:
 	SfxManager.play_music("endless" if GameState.game_mode == GameState.GameMode.ENDLESS else "stages")
 
 	_clear_dynamic_entities()
+	if _game_over_tween != null:
+		_game_over_tween.kill()
+		_game_over_tween = null
+	blood_screen.clear()
 
 	if pause_menu != null:
 		pause_menu.visible = false
@@ -237,6 +245,7 @@ func _spawn_stage_encounter(stage_num: int) -> void:
 				boss.setup(kind, arena.grid_to_world(boss_cell), arena, player, _planted_bombs, boss_bonus_hp)
 				boss.hp_updated.connect(_on_boss_hp_updated)
 				boss.died.connect(_on_boss_died)
+				boss.wounded.connect(_on_boss_wounded)
 				boss.body_dropped.connect(gore.drop_corpse.bind(BOSS_GORE_SCALE))
 				boss.summon_minions_requested.connect(_on_boss_summon_minions)
 				boss.shockwave_requested.connect(_on_boss_shockwave_requested)
@@ -371,6 +380,13 @@ static func _append_many(target: Array[ZombieData], data: ZombieData, count: int
 func _on_boss_hp_updated(boss_title: String, current_hp: int, max_hp: int) -> void:
 	if hud != null:
 		hud.update_boss_bar(boss_title, current_hp, max_hp)
+
+
+## Fires on the same hit that lowers the health bar, so blood and bar always agree.
+func _on_boss_wounded(boss: Boss, damage: int, health_ratio: float) -> void:
+	gore.boss_hit(boss, damage, health_ratio)
+	if hud != null:
+		hud.flash_boss_bar()
 
 
 func _on_boss_summon_minions(use_sprinter: bool, count: int) -> void:
@@ -764,17 +780,19 @@ func _drop_nuke_bomb(center_cell: Vector2i) -> void:
 
 	var marker := Sprite2D.new()
 	marker.texture = TEX_NUKE_BOMB
-	marker.hframes = 4
-	marker.offset = Vector2(1.0, 0.0)
+	marker.hframes = Bomb.ANIM_FRAMES
 	marker.z_index = 6
 	container.add_child(marker)
 	marker.global_position = target + Vector2(0.0, -NUKE_DROP_HEIGHT)
 	SfxManager.play("bomb_place")
 
 	var animate_fuse := func(t: float) -> void:
-		marker.frame = int(t * 12.0) % 4
+		marker.frame = int(t * 12.0) % Bomb.CALM_FRAMES
 	var arm_glow := func(t: float) -> void:
-		marker.frame = int(t * 18.0) % 4
+		if t < NUKE_ARM_TIME * 0.4:
+			marker.frame = int(t * 18.0) % Bomb.CALM_FRAMES
+		else:
+			marker.frame = Bomb.CALM_FRAMES + int(t * Bomb.CRITICAL_FPS) % 2
 		var pulse: float = 0.5 + 0.5 * sin(t * 40.0)
 		marker.modulate = Color.WHITE.lerp(Color(1.7, 1.35, 0.6, 1.0), pulse)
 		var s: float = 1.0 + 0.12 * pulse
@@ -905,14 +923,14 @@ func _on_player_hp_changed(_new_hp: int) -> void:
 
 
 func _on_player_died() -> void:
-	_trigger_end_overlay("OUT OF HEARTS", false, GameState.current_stage, GameState.coins)
+	_trigger_end_overlay("OUT OF HEARTS", false, GameState.current_stage, GameState.coins, true)
 
 
 func _on_stage_timer_expired() -> void:
 	_trigger_end_overlay("TIME EXPIRED (00:00)", false, GameState.current_stage, GameState.coins)
 
 
-func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, coins_earned: int) -> void:
+func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, coins_earned: int, survivor_killed: bool = false) -> void:
 	if _is_game_over or (not is_victory and _is_transitioning):
 		return
 	_is_game_over = true
@@ -944,8 +962,16 @@ func _trigger_end_overlay(reason: String, is_victory: bool, stage_reached: int, 
 
 	SfxManager.play_jingle("level_complete" if is_victory else "game_over")
 
-	if game_over_overlay != null:
-		game_over_overlay.show_game_over(stage_reached, coins_earned, reason, is_victory, is_new_best)
+	if game_over_overlay == null:
+		return
+	var show_overlay: Callable = game_over_overlay.show_game_over.bind(stage_reached, coins_earned, reason, is_victory, is_new_best)
+	if survivor_killed and SettingsManager.gore_effects_enabled:
+		blood_screen.splash()
+		_game_over_tween = create_tween()
+		_game_over_tween.tween_interval(DEATH_BLOOD_DELAY)
+		_game_over_tween.tween_callback(show_overlay)
+	else:
+		show_overlay.call()
 
 
 func _on_retry_stage_requested() -> void:

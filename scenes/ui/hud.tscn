@@ -832,6 +832,7 @@ theme_override_constants/separation = 6
 alignment = 1
 
 [node name="BombIcon" type="TextureRect" parent="Overlay/BottomHotbar/SlotsRow/Slot1/SlotContent" unique_id=958088623]
+texture_filter = 2
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
@@ -865,6 +866,7 @@ theme_override_constants/separation = 6
 alignment = 1
 
 [node name="BombIcon" type="TextureRect" parent="Overlay/BottomHotbar/SlotsRow/Slot2/SlotContent" unique_id=1020333404]
+texture_filter = 2
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
@@ -898,6 +900,7 @@ theme_override_constants/separation = 6
 alignment = 1
 
 [node name="BombIcon" type="TextureRect" parent="Overlay/BottomHotbar/SlotsRow/Slot3/SlotContent" unique_id=851537513]
+texture_filter = 2
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
@@ -931,6 +934,7 @@ theme_override_constants/separation = 6
 alignment = 1
 
 [node name="BombIcon" type="TextureRect" parent="Overlay/BottomHotbar/SlotsRow/Slot4/SlotContent" unique_id=149754347]
+texture_filter = 2
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
@@ -964,6 +968,7 @@ theme_override_constants/separation = 6
 alignment = 1
 
 [node name="BombIcon" type="TextureRect" parent="Overlay/BottomHotbar/SlotsRow/Slot5/SlotContent" unique_id=1348150471]
+texture_filter = 2
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
@@ -997,6 +1002,7 @@ theme_override_constants/separation = 6
 alignment = 1
 
 [node name="NukeIcon" type="TextureRect" parent="Overlay/BottomHotbar/SlotsRow/UltimateSlot/SlotContent" unique_id=1134368844]
+texture_filter = 2
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4

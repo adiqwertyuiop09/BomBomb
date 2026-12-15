@@ -13,7 +13,7 @@ const DEFAULT_FRAMES: SpriteFrames = preload("res://resources/player/survivor_fr
 const DEFAULT_PORTRAIT: Texture2D = preload("res://assets/sprites/icon_survivor.png")
 const SURVIVOR_SHEET: Texture2D = preload("res://assets/sprites/survivor_sheet.png")
 
-const FRAME_SIZE: int = 64
+const FRAME_SIZE: int = 68
 const SHEET_COLS: int = 4
 
 const ANIM_DEFS: Array[Dictionary] = [
@@ -237,9 +237,9 @@ static func _recolor_texture(source_tex: Texture2D, palette: Dictionary, is_port
 
 	var width: int = img.get_width()
 	var height: int = img.get_height()
-	var jacket_min_y: int = 23 if is_portrait else 19
-	var scarf_min_y: int = 20 if is_portrait else 21
-	var gear_min_y: int = 26 if is_portrait else 24
+	var jacket_min_y: int = 23 if is_portrait else 20
+	var scarf_min_y: int = 20 if is_portrait else 22
+	var gear_min_y: int = 26 if is_portrait else 26
 
 	for y in range(height):
 		var local_y: int = y if is_portrait else (y % FRAME_SIZE)

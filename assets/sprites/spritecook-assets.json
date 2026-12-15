@@ -1,0 +1,70 @@
+[
+  {
+    "label": "bomb_anim_classic",
+    "asset_id": "b865082c-2bba-4cfd-a5b6-e42e5a37f19c",
+    "sha12": "78918a702e0e"
+  },
+  {
+    "label": "bomb_anim_spike",
+    "asset_id": "cc30cc1a-80fe-4832-b5c3-43d502d10cb8",
+    "extra_asset_ids": [
+      "243eec93-28c3-464f-b035-13d16c617f5b"
+    ],
+    "sha12": "4e0d6dec5478"
+  },
+  {
+    "label": "bomb_anim_frost",
+    "asset_id": "f004200e-7c79-4113-a4fa-0a38ad591873",
+    "sha12": "4bd44caea3b4"
+  },
+  {
+    "label": "bomb_anim_napalm",
+    "asset_id": "f8c00008-60dd-4227-95e6-587d387c9cce",
+    "sha12": "928535b660bb"
+  },
+  {
+    "label": "bomb_anim_remote",
+    "asset_id": "8e04bb75-330c-46f4-9a3d-4c7376021bba",
+    "sha12": "c5755da03c90"
+  },
+  {
+    "label": "bomb_anim_nuke",
+    "asset_id": "9003350f-58c0-4af5-ae74-50add012fbb6",
+    "sha12": "33b9fa4993d1"
+  },
+  {
+    "label": "napalm_fire_anim",
+    "asset_id": "4862a545-c871-48ac-855e-e5c40d5d2b63",
+    "sha12": "1c4a5c3e531b"
+  },
+  {
+    "label": "explosion_fire",
+    "asset_id": "a44bfd7d-cadd-4736-8241-556c7f0fc8b7",
+    "sha12": "2df8355ceddb"
+  },
+  {
+    "label": "explosion_fire_arm",
+    "asset_id": "a44bfd7d-cadd-4736-8241-556c7f0fc8b7",
+    "sha12": "d57d1c8377aa"
+  },
+  {
+    "label": "explosion_fire_frost",
+    "asset_id": "a44bfd7d-cadd-4736-8241-556c7f0fc8b7",
+    "sha12": "e662056d032e"
+  },
+  {
+    "label": "explosion_fire_arm_frost",
+    "asset_id": "a44bfd7d-cadd-4736-8241-556c7f0fc8b7",
+    "sha12": "5de6a976e0a8"
+  },
+  {
+    "label": "explosion_fire_boss",
+    "asset_id": "a44bfd7d-cadd-4736-8241-556c7f0fc8b7",
+    "sha12": "44eab1a15a3a"
+  },
+  {
+    "label": "explosion_fire_arm_boss",
+    "asset_id": "a44bfd7d-cadd-4736-8241-556c7f0fc8b7",
+    "sha12": "18bb2c2a0d4d"
+  }
+]

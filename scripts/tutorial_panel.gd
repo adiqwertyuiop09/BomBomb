@@ -244,7 +244,7 @@ func _build_bombs() -> void:
 			page_bombs.add_child(_rule())
 		var b: Dictionary = BOMBS[i]
 		var row := _row()
-		row.add_child(_icon(b["tex"], 32.0))
+		row.add_child(_icon(b["tex"], 32.0, true))
 		row.add_child(_sized(_label(b["name"]), 120.0))
 		row.add_child(_keycap(b["key"], 36.0))
 		var note := _label(b["note"], &"HintLabel")
@@ -320,14 +320,15 @@ func _keycap(text: String, min_width: float) -> PanelContainer:
 	return cap
 
 
-func _icon(tex: Texture2D, edge: float) -> TextureRect:
+## smooth suits art drawn larger than its slot, such as the bomb icons.
+func _icon(tex: Texture2D, edge: float, smooth: bool = false) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = _trimmed(tex)
 	r.custom_minimum_size = Vector2(edge, edge)
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if smooth else CanvasItem.TEXTURE_FILTER_NEAREST
 	return r
 
 

@@ -16,9 +16,9 @@ const PIXEL_SIZE: float = 1.0 / float(TILE_PX)  # 48 px == 1 world unit (1 tile)
 const TEX_TILES: Texture2D = preload("res://assets/sprites/arena_tiles.png")
 ## Same 4-frame Classic bomb animation the game uses for placed bombs.
 const TEX_BOMB: Texture2D = preload("res://assets/sprites/bomb_anim_classic.png")
-const TEX_EXPL_CENTER: Texture2D = preload("res://assets/sprites/explosion_center.png")
-const TEX_EXPL_BEAM: Texture2D = preload("res://assets/sprites/explosion_beam.png")
-const TEX_EXPL_END: Texture2D = preload("res://assets/sprites/explosion_end.png")
+const TEX_FIRE: Texture2D = preload("res://assets/sprites/explosion_fire.png")
+const TEX_FIRE_ARM: Texture2D = preload("res://assets/sprites/explosion_fire_arm.png")
+const FIRE_FRAMES: int = 6
 
 const FRAMES_SHAMBLER: SpriteFrames = preload("res://resources/zombies/shambler_frames.tres")
 const FRAMES_SPRINTER: SpriteFrames = preload("res://resources/zombies/sprinter_frames.tres")
@@ -399,21 +399,20 @@ func _drop_bomb() -> void:
 	var cell := Vector2i(roundi(lead_pos.x + float(GRID_W - 1) * 0.5), roundi(lead_pos.z + float(GRID_H - 1) * 0.5))
 	var bomb := Sprite3D.new()
 	bomb.texture = TEX_BOMB
-	bomb.hframes = 4
+	bomb.hframes = Bomb.ANIM_FRAMES
 	bomb.pixel_size = PIXEL_SIZE * 0.8
 	bomb.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	bomb.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	bomb.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	# Body sits off-centre in the frame (spark to the upper right): shift it so
-	# the bomb body is centred on the tile and rests on the floor.
-	bomb.offset = Vector2(11.0, 39.0)
+	# The body is centred in its frame; lift it so it rests on the floor.
+	bomb.offset = Vector2(0.0, 17.0)
 	bomb.position = cell_to_world(cell)
 	add_child(bomb)
 	var pulse := bomb.create_tween().set_loops()
 	pulse.tween_property(bomb, "scale", Vector3(1.12, 0.9, 1.0), 0.18)
 	pulse.tween_property(bomb, "scale", Vector3.ONE, 0.18)
 	var fuse := bomb.create_tween().set_loops()
-	fuse.tween_method(func(t: float) -> void: bomb.frame = int(t) % 4, 0.0, 4.0, 0.5)
+	fuse.tween_method(func(t: float) -> void: bomb.frame = int(t) % Bomb.CALM_FRAMES, 0.0, 4.0, 0.5)
 	get_tree().create_timer(BOMB_FUSE).timeout.connect(_detonate.bind(bomb, cell))
 
 
@@ -441,15 +440,14 @@ func _background_blast() -> void:
 func _explode_cross(origin: Vector2i, blast_range: int, big: bool) -> void:
 	if _solid.get(origin, "") == "brick":
 		_destroy_brick(origin)
-	_spawn_flame(origin, TEX_EXPL_CENTER, 0.0, true)
+	_spawn_flame(origin, TEX_FIRE, true)
 	for dir in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
 		for step in range(1, blast_range + 1):
 			var c: Vector2i = origin + dir * step
 			var kind: String = _solid.get(c, "")
 			if kind == "wall":
 				break
-			var tex: Texture2D = TEX_EXPL_END if step == blast_range or kind == "brick" else TEX_EXPL_BEAM
-			_spawn_flame(c, tex, _dir_angle(dir), false)
+			_spawn_flame(c, TEX_FIRE_ARM, false)
 			if kind == "brick":
 				_destroy_brick(c)
 				break
@@ -467,34 +465,26 @@ func _explode_cross(origin: Vector2i, blast_range: int, big: bool) -> void:
 	_shake = maxf(_shake, 0.22 if big else 0.1)
 
 
-func _dir_angle(dir: Vector2i) -> float:
-	# Explosion art points right; rotate it to face along the blast.
-	if dir == Vector2i.LEFT:
-		return PI
-	if dir == Vector2i.UP:
-		return PI * 0.5
-	if dir == Vector2i.DOWN:
-		return -PI * 0.5
-	return 0.0
-
-
-func _spawn_flame(cell: Vector2i, tex: Texture2D, angle: float, upright_burst: bool) -> void:
+func _spawn_flame(cell: Vector2i, tex: Texture2D, upright_burst: bool) -> void:
 	# Flat flame on the floor, matching the in-game top-down explosion.
 	var flat := Sprite3D.new()
 	flat.texture = tex
+	flat.hframes = FIRE_FRAMES
 	flat.axis = Vector3.AXIS_Y
 	flat.pixel_size = PIXEL_SIZE
 	flat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	flat.modulate = Color(1.5, 1.3, 1.05, 1.0)  # slightly HDR so the glow pass blooms it
 	flat.position = cell_to_world(cell) + Vector3(0.0, 0.03, 0.0)
-	flat.rotation.y = angle
+	flat.rotation.y = float(_rng.randi() % 4) * PI * 0.5
 	add_child(flat)
+	_play_fire(flat, 0.6)
 	_fade_and_free(flat, 0.55, 1.0)
 
 	# Plus a standing fireball at the centre so the blast has height in 3D.
 	if upright_burst:
 		var burst := Sprite3D.new()
 		burst.texture = tex
+		burst.hframes = FIRE_FRAMES
 		burst.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		burst.pixel_size = PIXEL_SIZE * 1.1
 		burst.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -504,7 +494,12 @@ func _spawn_flame(cell: Vector2i, tex: Texture2D, angle: float, upright_burst: b
 		add_child(burst)
 		var grow := burst.create_tween()
 		grow.tween_property(burst, "scale", Vector3.ONE, 0.18).set_ease(Tween.EASE_OUT)
+		_play_fire(burst, 0.5)
 		_fade_and_free(burst, 0.45, 1.1)
+
+
+func _play_fire(node: Sprite3D, duration: float) -> void:
+	node.create_tween().tween_property(node, "frame", FIRE_FRAMES - 1, duration)
 
 
 func _fade_and_free(node: Sprite3D, duration: float, end_scale: float) -> void:

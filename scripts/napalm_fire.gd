@@ -4,9 +4,12 @@ extends Area2D
 const BURN_COOLDOWN_SEC: float = 0.8
 const BURN_COOLDOWN_MSEC: int = 800
 
+const ANIM_FPS: float = 10.0
+
 @export var burn_duration: float = 3.0
 
 var _elapsed: float = 0.0
+var _anim_offset: int = randi() % 6
 var _target_cooldowns: Dictionary = {}
 
 @onready var visual_sprite: Sprite2D = $Sprite2D
@@ -33,8 +36,7 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	if visual_sprite != null:
-		var flicker: float = 0.92 + 0.10 * sin(_elapsed * 22.0)
-		visual_sprite.scale = Vector2(flicker, 2.0 - flicker)
+		visual_sprite.frame = (int(_elapsed * ANIM_FPS) + _anim_offset) % visual_sprite.hframes
 		var alpha: float = 1.0
 		if _elapsed > burn_duration - 0.45:
 			alpha = clampf((burn_duration - _elapsed) / 0.45, 0.0, 1.0)

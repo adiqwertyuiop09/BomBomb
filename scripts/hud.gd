@@ -88,6 +88,7 @@ var _stat_row_tweens: Dictionary = {}
 @onready var boss_bar_panel: PanelContainer = $Overlay/BossBarPanel
 @onready var boss_name_label: Label = $Overlay/BossBarPanel/BossVBox/HeaderRow/BossNameLabel
 @onready var boss_hp_label: Label = $Overlay/BossBarPanel/BossVBox/HeaderRow/BossHPLabel
+var _boss_bar_tween: Tween = null
 @onready var boss_hp_bar: ProgressBar = $Overlay/BossBarPanel/BossVBox/BossHPBar
 @onready var bill_toast: PanelContainer = $BillToastLayer/BillToast
 @onready var bill_toast_title: Label = $BillToastLayer/BillToast/Content/TextCol/TitleLabel
@@ -115,6 +116,17 @@ func update_boss_bar(boss_title: String, current_hp: int, max_hp: int) -> void:
 		boss_hp_bar.value = float(safe_cur)
 	if boss_bar_panel != null and safe_cur <= 0:
 		boss_bar_panel.visible = false
+
+
+## Red flash on the health bar when the boss bleeds. Colour only, no layout change.
+func flash_boss_bar() -> void:
+	if boss_hp_bar == null:
+		return
+	if _boss_bar_tween != null:
+		_boss_bar_tween.kill()
+	boss_hp_bar.modulate = Color(2.2, 0.5, 0.5, 1.0)
+	_boss_bar_tween = boss_hp_bar.create_tween()
+	_boss_bar_tween.tween_property(boss_hp_bar, "modulate", Color.WHITE, 0.45)
 
 
 func hide_boss_bar() -> void:
@@ -654,6 +666,7 @@ func _build_unlock_toast() -> void:
 	_toast_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_toast_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_toast_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_toast_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_toast_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hbox.add_child(_toast_icon)
 

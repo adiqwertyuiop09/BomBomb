@@ -14,7 +14,7 @@ wall_min_slide_angle = 0.0
 script = ExtResource("1_08t41")
 
 [node name="Sprite2D" type="AnimatedSprite2D" parent="." unique_id=667245132]
-offset = Vector2(0, -14)
+offset = Vector2(0, -16)
 sprite_frames = ExtResource("2_frames")
 animation = &"idle"
 autoplay = "idle"

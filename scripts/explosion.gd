@@ -1,10 +1,15 @@
 class_name Explosion
 extends Area2D
 
-const TEX_CENTER: Texture2D = preload("res://assets/sprites/explosion_center.png")
-const TEX_BEAM: Texture2D = preload("res://assets/sprites/explosion_beam.png")
-const TEX_END: Texture2D = preload("res://assets/sprites/explosion_end.png")
-const TEX_NUKE_TILE: Texture2D = preload("res://assets/sprites/nuke_blast_tile.png")
+## Fireball animation (SpriteCook): 6 frames side by side. The first 4 are live
+## fire and cover the damage window; the last 2 are dying embers.
+const FIRE_FRAMES: int = 6
+const TEX_FIRE: Texture2D = preload("res://assets/sprites/explosion_fire.png")
+const TEX_FIRE_ARM: Texture2D = preload("res://assets/sprites/explosion_fire_arm.png")
+const TEX_FROST: Texture2D = preload("res://assets/sprites/explosion_fire_frost.png")
+const TEX_FROST_ARM: Texture2D = preload("res://assets/sprites/explosion_fire_arm_frost.png")
+const TEX_BOSS: Texture2D = preload("res://assets/sprites/explosion_fire_boss.png")
+const TEX_BOSS_ARM: Texture2D = preload("res://assets/sprites/explosion_fire_arm_boss.png")
 const NAPALM_FIRE_SCENE: PackedScene = preload("res://scenes/entities/napalm_fire.tscn")
 
 const HITBOX_SIZE := Vector2(38.0, 38.0)
@@ -22,6 +27,9 @@ var _damage_amount: int = 1
 var _elapsed: float = 0.0
 var _base_tint := Color.WHITE
 var _hit_ids: Dictionary = {}
+var _tex_center: Texture2D = TEX_FIRE
+var _tex_arm: Texture2D = TEX_FIRE_ARM
+var _fire_sprites: Array[Sprite2D] = []
 
 @onready var visuals_root: Node2D = $Visuals
 
@@ -53,10 +61,13 @@ func execute_blast(
 	_damage_amount = 1
 	_hit_ids.clear()
 	_base_tint = _tint_for_bomb_type(bomb_type)
+	if bomb_type == GameState.BombType.FROST:
+		_tex_center = TEX_FROST
+		_tex_arm = TEX_FROST_ARM
 
 	global_position = arena.grid_to_world(origin_cell)
 	SfxManager.play("explosion")
-	_add_flame_segment(Vector2.ZERO, TEX_CENTER, 0.0, true, HITBOX_SIZE)
+	_add_flame_segment(Vector2.ZERO, Vector2i.ZERO, true, HITBOX_SIZE)
 
 	var napalm_cells: Array[Vector2i] = []
 	if bomb_type == GameState.BombType.NAPALM:
@@ -64,17 +75,15 @@ func execute_blast(
 
 	var pierces_bricks: bool = (bomb_type == GameState.BombType.SPIKE)
 
-	var dirs: Array[Dictionary] = [
-		{"vec": Vector2i.RIGHT, "rot": 0.0},
-		{"vec": Vector2i.DOWN, "rot": PI * 0.5},
-		{"vec": Vector2i.LEFT, "rot": PI},
-		{"vec": Vector2i.UP, "rot": -PI * 0.5},
+	var dirs: Array[Vector2i] = [
+		Vector2i.RIGHT,
+		Vector2i.DOWN,
+		Vector2i.LEFT,
+		Vector2i.UP,
 	]
 
 	var range_clamped: int = maxi(1, blast_range)
-	for entry in dirs:
-		var dir: Vector2i = entry["vec"]
-		var rot: float = float(entry["rot"])
+	for dir in dirs:
 
 		for step in range(1, range_clamped + 1):
 			var cell: Vector2i = origin_cell + dir * step
@@ -94,7 +103,7 @@ func execute_blast(
 				if _suppress_ultimate_gain:
 					GameState.suppress_ultimate_gain = prev_suppress
 				if not pierces_bricks:
-					_add_flame_segment(local_offset, TEX_END, rot, false, HITBOX_SIZE)
+					_add_flame_segment(local_offset, dir, false, HITBOX_SIZE)
 					if bomb_type == GameState.BombType.NAPALM:
 						napalm_cells.append(cell)
 					break
@@ -106,13 +115,7 @@ func execute_blast(
 						other_bomb.set_meta("suppress_ultimate_gain", true)
 					other_bomb.trigger_chain_detonation()
 
-			var next_cell: Vector2i = cell + dir
-			var is_tip: bool = (
-				step == range_clamped
-				or not arena.is_cell_in_bounds(next_cell)
-				or arena.is_cell_indestructible(next_cell)
-			)
-			_add_flame_segment(local_offset, TEX_END if is_tip else TEX_BEAM, rot, true, HITBOX_SIZE)
+			_add_flame_segment(local_offset, dir, true, HITBOX_SIZE)
 			if bomb_type == GameState.BombType.NAPALM:
 				napalm_cells.append(cell)
 
@@ -139,23 +142,23 @@ func execute_boss_shockwave(origin_cell: Vector2i, blast_range: int, arena: Aren
 	_enemies_immune = true
 	_damage_amount = 1
 	_hit_ids.clear()
-	_base_tint = Color(1.32, 0.45, 1.38, 1.0)
+	_base_tint = Color.WHITE
+	_tex_center = TEX_BOSS
+	_tex_arm = TEX_BOSS_ARM
 
 	global_position = arena.grid_to_world(origin_cell)
 	SfxManager.play("explosion", -1.5, 0.85)
-	_add_flame_segment(Vector2.ZERO, TEX_CENTER, 0.0, true, HITBOX_SIZE)
+	_add_flame_segment(Vector2.ZERO, Vector2i.ZERO, true, HITBOX_SIZE)
 
-	var dirs: Array[Dictionary] = [
-		{"vec": Vector2i.RIGHT, "rot": 0.0},
-		{"vec": Vector2i.DOWN, "rot": PI * 0.5},
-		{"vec": Vector2i.LEFT, "rot": PI},
-		{"vec": Vector2i.UP, "rot": -PI * 0.5},
+	var dirs: Array[Vector2i] = [
+		Vector2i.RIGHT,
+		Vector2i.DOWN,
+		Vector2i.LEFT,
+		Vector2i.UP,
 	]
 
 	var range_clamped: int = maxi(1, blast_range)
-	for entry in dirs:
-		var dir: Vector2i = entry["vec"]
-		var rot: float = float(entry["rot"])
+	for dir in dirs:
 
 		for step in range(1, range_clamped + 1):
 			var cell: Vector2i = origin_cell + dir * step
@@ -169,7 +172,7 @@ func execute_boss_shockwave(origin_cell: Vector2i, blast_range: int, arena: Aren
 
 			if arena.is_cell_destructible(cell):
 				arena.destroy_brick_at(cell)
-				_add_flame_segment(local_offset, TEX_END, rot, false, HITBOX_SIZE)
+				_add_flame_segment(local_offset, dir, false, HITBOX_SIZE)
 				break
 
 			if planted_bombs.has(cell):
@@ -177,13 +180,7 @@ func execute_boss_shockwave(origin_cell: Vector2i, blast_range: int, arena: Aren
 				if other_bomb != null and is_instance_valid(other_bomb):
 					other_bomb.trigger_chain_detonation()
 
-			var next_cell: Vector2i = cell + dir
-			var is_tip: bool = (
-				step == range_clamped
-				or not arena.is_cell_in_bounds(next_cell)
-				or arena.is_cell_indestructible(next_cell)
-			)
-			_add_flame_segment(local_offset, TEX_END if is_tip else TEX_BEAM, rot, true, HITBOX_SIZE)
+			_add_flame_segment(local_offset, dir, true, HITBOX_SIZE)
 
 
 func execute_tactical_nuke(origin_cell: Vector2i, arena: Arena, planted_bombs: Dictionary) -> void:
@@ -228,7 +225,7 @@ func execute_tactical_nuke(origin_cell: Vector2i, arena: Arena, planted_bombs: D
 				float(dx * Arena.TILE_SIZE),
 				float(dy * Arena.TILE_SIZE)
 			)
-			_add_flame_segment(local_offset, TEX_NUKE_TILE, 0.0, true, NUKE_HITBOX_SIZE)
+			_add_flame_segment(local_offset, Vector2i.ZERO, true, NUKE_HITBOX_SIZE)
 
 
 func _physics_process(_delta: float) -> void:
@@ -239,6 +236,9 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	var fire_frame: int = mini(int(_elapsed / duration * FIRE_FRAMES), FIRE_FRAMES - 1)
+	for spr in _fire_sprites:
+		spr.frame = fire_frame
 	if visuals_root != null:
 		if _is_tactical_nuke and SettingsManager.screen_shake_enabled and _elapsed < 0.25:
 			visuals_root.position = Vector2(sin(_elapsed * 90.0) * 1.5, cos(_elapsed * 75.0) * 1.5)
@@ -249,7 +249,7 @@ func _process(delta: float) -> void:
 			var s: float = lerpf(0.78, 1.0, t_in)
 			visuals_root.scale = Vector2(s, s)
 			visuals_root.modulate = _base_tint
-		elif _elapsed < duration * 0.62:
+		elif _elapsed < duration * 0.8:
 			visuals_root.scale = Vector2.ONE
 			var flicker: float = 0.9 + 0.1 * sin(_elapsed * 55.0)
 			visuals_root.modulate = Color(
@@ -259,7 +259,7 @@ func _process(delta: float) -> void:
 				1.0
 			)
 		else:
-			var fade_start: float = duration * 0.62
+			var fade_start: float = duration * 0.8
 			var fade: float = 1.0 - clampf((_elapsed - fade_start) / maxf(0.01, duration - fade_start), 0.0, 1.0)
 			visuals_root.modulate = Color(_base_tint.r, _base_tint.g * 0.85, _base_tint.b * 0.8, fade)
 
@@ -267,15 +267,14 @@ func _process(delta: float) -> void:
 		queue_free()
 
 
-func _add_flame_segment(local_offset: Vector2, tex: Texture2D, rot: float, include_hitbox: bool, box_size: Vector2) -> void:
-	var spr := Sprite2D.new()
-	spr.texture = tex
-	spr.position = local_offset
-	spr.rotation = rot
-	if visuals_root != null:
-		visuals_root.add_child(spr)
+## One tile of blast. dir is the arm direction, or ZERO for a full-size fireball.
+func _add_flame_segment(local_offset: Vector2, dir: Vector2i, include_hitbox: bool, box_size: Vector2) -> void:
+	if dir == Vector2i.ZERO:
+		_add_fire_sprite(_tex_center, local_offset, 1)
 	else:
-		add_child(spr)
+		# A second puff half a tile back joins this one to the previous tile.
+		_add_fire_sprite(_tex_arm, local_offset - Vector2(dir) * Arena.TILE_SIZE * 0.5, 0)
+		_add_fire_sprite(_tex_arm, local_offset, 0)
 
 	if include_hitbox:
 		var col := CollisionShape2D.new()
@@ -285,6 +284,19 @@ func _add_flame_segment(local_offset: Vector2, tex: Texture2D, rot: float, inclu
 		col.position = local_offset
 		col.set_deferred("disabled", false)
 		add_child(col)
+
+
+func _add_fire_sprite(tex: Texture2D, local_offset: Vector2, z: int) -> void:
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.hframes = FIRE_FRAMES
+	spr.position = local_offset
+	# Random quarter turns and flips stop the puffs looking copied.
+	spr.rotation = float(randi() % 4) * PI * 0.5
+	spr.flip_h = randf() < 0.5
+	spr.z_index = z
+	(visuals_root if visuals_root != null else self).add_child(spr)
+	_fire_sprites.append(spr)
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -343,7 +355,7 @@ static func _tint_for_bomb_type(type_id: int) -> Color:
 		GameState.BombType.SPIKE:
 			return Color(1.22, 0.72, 0.76, 1.0)
 		GameState.BombType.FROST:
-			return Color(0.45, 0.96, 1.45, 1.0)
+			return Color.WHITE  # has its own blue art
 		GameState.BombType.NAPALM:
 			return Color(1.25, 0.78, 0.55, 1.0)
 		GameState.BombType.REMOTE_C4:

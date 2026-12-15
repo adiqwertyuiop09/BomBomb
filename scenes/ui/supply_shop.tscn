@@ -186,7 +186,7 @@ layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemSpike" unique_id=15607472]
-texture_filter = 1
+texture_filter = 2
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 size_flags_vertical = 4
@@ -221,7 +221,7 @@ layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemFrost" unique_id=1201322540]
-texture_filter = 1
+texture_filter = 2
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 size_flags_vertical = 4
@@ -256,7 +256,7 @@ layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemNapalm" unique_id=1112512297]
-texture_filter = 1
+texture_filter = 2
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 size_flags_vertical = 4
@@ -291,7 +291,7 @@ layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="Icon" type="TextureRect" parent="Root/Center/Window/Body/ItemRemote" unique_id=204745263]
-texture_filter = 1
+texture_filter = 2
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 size_flags_vertical = 4

@@ -8,24 +8,18 @@ const CHAIN_DETONATION_DELAY: float = 0.06
 const FOOTPRINT_QUERY_SIZE := Vector2(44.0, 44.0)
 const ACTOR_COLLISION_MASK: int = 6 # Layer 2 (Player) | Layer 4 (Zombies & Bosses)
 
-## Placed-bomb fuse animations: 4 frames side by side. Only the look of the
-## placed bomb changes; explosions are still drawn by explosion.gd.
-const ANIM_FRAMES: int = 4
+## Placed-bomb animations (SpriteCook): 6 frames side by side, with the bomb body
+## centred. The first 4 loop while the fuse burns, the last 2 flicker just
+## before the blast.
+const ANIM_FRAMES: int = 6
+const CALM_FRAMES: int = 4
+const CRITICAL_PROGRESS: float = 0.8
+const CRITICAL_FPS: float = 14.0
 const TEX_CLASSIC: Texture2D = preload("res://assets/sprites/bomb_anim_classic.png")
 const TEX_SPIKE: Texture2D = preload("res://assets/sprites/bomb_anim_spike.png")
 const TEX_FROST: Texture2D = preload("res://assets/sprites/bomb_anim_frost.png")
 const TEX_NAPALM: Texture2D = preload("res://assets/sprites/bomb_anim_napalm.png")
 const TEX_REMOTE: Texture2D = preload("res://assets/sprites/bomb_anim_remote.png")
-## Sparks sit off to one side of each frame; these offsets put the bomb body
-## itself on the tile centre (measured from the source art, in game pixels).
-## Keys are GameState.BombType values (1 Classic, 2 Spike, 3 Frost, 4 Napalm, 5 Remote C4).
-const BODY_OFFSET: Dictionary = {
-	1: Vector2(11, -17),
-	2: Vector2(10, -16),
-	3: Vector2(1, 10),
-	4: Vector2(14, -16),
-	5: Vector2(7, -1),
-}
 ## Fuse animation speed in frames per second: calm when placed, frantic at the end.
 const ANIM_FPS_START: float = 6.0
 const ANIM_FPS_END: float = 16.0
@@ -90,7 +84,8 @@ func _process(delta: float) -> void:
 
 	if visual_sprite != null:
 		var progress: float = clampf(_elapsed / maxf(0.01, fuse_duration), 0.0, 1.0)
-		_advance_anim(delta, lerpf(ANIM_FPS_START, ANIM_FPS_END, progress))
+		var critical: bool = progress >= CRITICAL_PROGRESS
+		_advance_anim(delta, CRITICAL_FPS if critical else lerpf(ANIM_FPS_START, ANIM_FPS_END, progress), critical)
 		var pulse_speed: float = lerpf(8.0, 24.0, progress)
 		var wave: float = 0.5 + 0.5 * sin(_elapsed * pulse_speed)
 		var scale_factor: float = 1.0 + wave * lerpf(0.08, 0.22, progress)
@@ -212,11 +207,14 @@ func _on_pass_through_body_exited(body: Node2D) -> void:
 		_passthrough_bodies.erase(phys_body)
 
 
-func _advance_anim(delta: float, fps: float) -> void:
+func _advance_anim(delta: float, fps: float, critical: bool = false) -> void:
 	if visual_sprite == null:
 		return
 	_anim_time += delta * fps
-	visual_sprite.frame = int(_anim_time) % ANIM_FRAMES
+	if critical:
+		visual_sprite.frame = CALM_FRAMES + int(_anim_time) % (ANIM_FRAMES - CALM_FRAMES)
+	else:
+		visual_sprite.frame = int(_anim_time) % CALM_FRAMES
 
 
 func _apply_bomb_visual() -> void:
@@ -224,7 +222,6 @@ func _apply_bomb_visual() -> void:
 		return
 	visual_sprite.hframes = ANIM_FRAMES
 	visual_sprite.vframes = 1
-	visual_sprite.offset = BODY_OFFSET.get(bomb_type, BODY_OFFSET[1])
 	match bomb_type:
 		GameState.BombType.SPIKE:
 			visual_sprite.texture = TEX_SPIKE

@@ -15,6 +15,8 @@ enum JuggernautState {
 
 signal hp_updated(boss_title: String, current_hp: int, max_hp: int)
 signal died(boss: Boss)
+## Health was lost but the boss lives. health_ratio is what is left, 0 to 1.
+signal wounded(boss: Boss, damage: int, health_ratio: float)
 ## The death flash is over: main.gd leaves a corpse here, then this node frees.
 signal body_dropped(sprite: AnimatedSprite2D)
 signal summon_minions_requested(use_sprinter: bool, count: int)
@@ -145,6 +147,7 @@ func take_damage(amount: int = 1, is_frost: bool = false) -> void:
 	if _is_dying or _damage_cooldown > 0.0:
 		return
 	_damage_cooldown = HIT_INVULN_DURATION
+	var hp_before: int = current_hp
 	current_hp = maxi(0, current_hp - maxi(1, amount))
 	_flash_timer = 0.14
 	SfxManager.play("zombie_hit", 0.5, 0.85)
@@ -156,7 +159,9 @@ func take_damage(amount: int = 1, is_frost: bool = false) -> void:
 
 	if current_hp <= 0:
 		_die()
-	elif is_frost:
+		return
+	wounded.emit(self, hp_before - current_hp, float(current_hp) / float(max_hp))
+	if is_frost:
 		apply_freeze(BOSS_FREEZE_MAX)
 
 
