@@ -36,6 +36,8 @@ var _game_over_tween: Tween = null
 var _is_transitioning: bool = false
 var _is_shop_open: bool = false
 var _pending_next_stage: int = 1
+var _active_wake_up: WakeUp = null
+var _active_outro: Outro = null
 
 var _shake_strength: float = 0.0
 var _shake_duration: float = 0.0
@@ -122,8 +124,12 @@ func _ready() -> void:
 ## Last part of the intro. The stage waits until the survivor is on his feet.
 func _play_wake_up() -> void:
 	_is_transitioning = true
+	if player != null:
+		player.is_input_locked = true
+		player.velocity = Vector2.ZERO
 	hud.set_timer_active(false)
 	var wake_up := WakeUp.new()
+	_active_wake_up = wake_up
 	add_child(wake_up)
 	wake_up.finished.connect(_on_wake_up_finished)
 	wake_up.start(world_camera, player, entities_root, hud.get_node("Overlay") as CanvasItem)
@@ -135,6 +141,18 @@ func _on_wake_up_finished() -> void:
 	player.prepare_for_stage(arena.grid_to_world(PLAYER_START_TILE))
 	hud.reset_stage_timer(STAGE_TIME_SECONDS)
 	_refresh_touch_controls()
+
+
+func is_gameplay_input_blocked() -> bool:
+	if _is_game_over or _is_transitioning or _is_shop_open:
+		return true
+	if WakeUp.is_pending or SceneFade.is_active():
+		return true
+	if _active_wake_up != null and is_instance_valid(_active_wake_up) and not _active_wake_up.is_done():
+		return true
+	if _active_outro != null and is_instance_valid(_active_outro) and not _active_outro.is_done():
+		return true
+	return false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -178,7 +196,21 @@ func start_stage(stage_num: int) -> void:
 	_summoned_minions.clear()
 	_shake_timer = 0.0
 	position = Vector2.ZERO
+	_cleanup_active_cutscenes()
+	if world_camera != null:
+		world_camera.zoom = Vector2.ONE
+		world_camera.position = Vector2.ZERO
 	_set_camera_shake_offset(Vector2.ZERO)
+	if entities_root != null:
+		entities_root.process_mode = Node.PROCESS_MODE_INHERIT
+	if player != null:
+		player.set_physics_process(true)
+		if player.visual_sprite != null:
+			player.visual_sprite.visible = true
+	if hud != null:
+		var hud_overlay := hud.get_node_or_null("Overlay") as CanvasItem
+		if hud_overlay != null:
+			hud_overlay.modulate.a = 1.0
 	GameState.current_stage = stage_num
 	SfxManager.play_music("endless" if GameState.game_mode == GameState.GameMode.ENDLESS else "stages")
 
@@ -625,6 +657,7 @@ func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 	_refresh_touch_controls()
 
 	var outro := Outro.new()
+	_active_outro = outro
 	add_child(outro)
 	outro.finished.connect(_show_victory)
 	outro.start(world_camera, player, arena, hud.get_node("Overlay") as CanvasItem)
@@ -1048,8 +1081,26 @@ func _on_new_run_requested() -> void:
 
 
 func _on_return_to_main_menu() -> void:
+	_is_transitioning = true
+	if hud != null:
+		hud.set_timer_active(false)
+	if player != null:
+		player.is_input_locked = true
+		player.velocity = Vector2.ZERO
+	if entities_root != null:
+		entities_root.process_mode = Node.PROCESS_MODE_DISABLED
+	_refresh_touch_controls()
 	get_tree().paused = false
 	SceneFade.change_to(get_tree(), MAIN_MENU_SCENE)
+
+
+func _cleanup_active_cutscenes() -> void:
+	if _active_wake_up != null and is_instance_valid(_active_wake_up):
+		_active_wake_up.queue_free()
+	_active_wake_up = null
+	if _active_outro != null and is_instance_valid(_active_outro):
+		_active_outro.queue_free()
+	_active_outro = null
 
 
 func _on_player_bomb_slot_changed(slot_index: int) -> void:

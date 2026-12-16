@@ -141,11 +141,16 @@ func get_touch_controls_mode_label(mode: int = -1) -> String:
 
 
 static func is_touch_device() -> bool:
-	return (
-		OS.has_feature("web_android")
+	if (
+		OS.has_feature("android")
+		or OS.has_feature("ios")
+		or OS.has_feature("web_android")
 		or OS.has_feature("web_ios")
-		or DisplayServer.is_touchscreen_available()
-	)
+	):
+		return true
+	if OS.has_feature("web"):
+		return DisplayServer.is_touchscreen_available()
+	return false
 
 
 func should_show_touch_controls() -> bool:

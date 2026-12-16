@@ -23,6 +23,7 @@ const INTRO_SCENE: String = "res://scenes/ui/intro.tscn"
 
 func _ready() -> void:
 	get_tree().paused = false
+	WakeUp.is_pending = false
 	SfxManager.play_music("title")
 	SfxManager.stop_jingle()
 

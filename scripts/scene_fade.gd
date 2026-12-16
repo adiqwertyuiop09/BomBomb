@@ -9,6 +9,10 @@ static var _is_active: bool = false
 var _cover := ColorRect.new()
 
 
+static func is_active() -> bool:
+	return _is_active
+
+
 ## Does nothing if a change is already under way, so double presses are safe.
 static func change_to(tree: SceneTree, scene_path: String, out_time: float = DEFAULT_TIME, in_time: float = DEFAULT_TIME) -> void:
 	if _is_active:

@@ -61,6 +61,10 @@ var _cover := ColorRect.new()
 var _skip_button := SkipButton.new()
 
 
+func is_done() -> bool:
+	return _is_done
+
+
 func start(camera: Camera2D, player: Player, arena: Arena, hud_root: CanvasItem) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_camera = camera

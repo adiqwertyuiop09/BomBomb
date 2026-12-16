@@ -50,6 +50,10 @@ var _glide_eyes: float = 2.0
 var _glide_blur: float = 0.0
 
 
+func is_done() -> bool:
+	return _is_done
+
+
 func start(camera: Camera2D, player: Player, entities: Node2D, hud_root: CanvasItem) -> void:
 	_camera = camera
 	_player = player
