@@ -181,9 +181,11 @@ func reset_run() -> void:
 	run_reset.emit()
 
 
+## Saved at once, so the menu always offers CONTINUE after a run has begun.
 func start_campaign_new_run() -> void:
 	game_mode = GameMode.CAMPAIGN
 	reset_run()
+	save_run()
 
 
 func start_endless_run() -> void:

@@ -4,6 +4,7 @@ extends Control
 ## all styling comes from res://resources/ui/bombomb_theme.tres.
 
 const MAIN_GAME_SCENE: String = "res://scenes/main.tscn"
+const INTRO_SCENE: String = "res://scenes/ui/intro.tscn"
 
 @onready var continue_button: Button = $Layout/LeftColumn/ButtonsBox/ContinueButton
 @onready var new_game_button: Button = $Layout/LeftColumn/ButtonsBox/NewGameButton
@@ -105,21 +106,23 @@ func _on_continue_pressed() -> void:
 			GameState.hp = GameState.max_hp
 			GameState.save_run()
 	get_tree().paused = false
-	get_tree().change_scene_to_file(MAIN_GAME_SCENE)
+	SceneFade.change_to(get_tree(), MAIN_GAME_SCENE)
 
 
 func _on_new_game_pressed() -> void:
 	SfxManager.play("ui_click")
 	GameState.start_campaign_new_run()
 	get_tree().paused = false
-	get_tree().change_scene_to_file(MAIN_GAME_SCENE)
+	# The intro opens on black, so it needs no fade in.
+	SfxManager.fade_out_music(0.6)
+	SceneFade.change_to(get_tree(), INTRO_SCENE, 0.6, 0.0)
 
 
 func _on_endless_pressed() -> void:
 	SfxManager.play("ui_click")
 	GameState.start_endless_run()
 	get_tree().paused = false
-	get_tree().change_scene_to_file(MAIN_GAME_SCENE)
+	SceneFade.change_to(get_tree(), MAIN_GAME_SCENE)
 
 
 func _on_skins_pressed() -> void:

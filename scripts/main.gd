@@ -114,6 +114,28 @@ func _ready() -> void:
 		GameState.start_campaign_new_run()
 		start_stage(1)
 
+	if WakeUp.is_pending:
+		WakeUp.is_pending = false
+		_play_wake_up()
+
+
+## Last part of the intro. The stage waits until the survivor is on his feet.
+func _play_wake_up() -> void:
+	_is_transitioning = true
+	hud.set_timer_active(false)
+	var wake_up := WakeUp.new()
+	add_child(wake_up)
+	wake_up.finished.connect(_on_wake_up_finished)
+	wake_up.start(world_camera, player, entities_root, hud.get_node("Overlay") as CanvasItem)
+	_refresh_touch_controls()
+
+
+func _on_wake_up_finished() -> void:
+	_is_transitioning = false
+	player.prepare_for_stage(arena.grid_to_world(PLAYER_START_TILE))
+	hud.reset_stage_timer(STAGE_TIME_SECONDS)
+	_refresh_touch_controls()
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause_game"):
@@ -585,8 +607,7 @@ func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 	# Victory is often triggered from inside a physics callback (boss killed by an
 	# explosion Area2D, player entering the exit portal), so the bodies must NOT be
 	# removed from the tree synchronously here. queue_free() defers the actual
-	# removal to the end of the frame, which is always safe; the tree is paused
-	# below, so nothing moves or collides in the meantime.
+	# removal to the end of the frame, which is always safe.
 	if entities_root != null:
 		var children_snapshot: Array[Node] = entities_root.get_children()
 		for child in children_snapshot:
@@ -598,9 +619,19 @@ func _handle_campaign_victory(defeated_boss: Boss = null) -> void:
 				(child as CanvasItem).hide()
 			child.queue_free()
 
-	SfxManager.play_jingle("level_complete")
+	# Saved before the outro, so closing the game during it cannot lose the win.
 	GameState.record_stage_cleared(GameState.MAX_STAGE)
 	GameState.clear_active_run_checkpoint()
+	_refresh_touch_controls()
+
+	var outro := Outro.new()
+	add_child(outro)
+	outro.finished.connect(_show_victory)
+	outro.start(world_camera, player, arena, hud.get_node("Overlay") as CanvasItem)
+
+
+func _show_victory() -> void:
+	SfxManager.play_jingle("level_complete")
 
 	# Pause gameplay before displaying victory.tscn
 	get_tree().paused = true
@@ -1011,12 +1042,14 @@ func _on_new_run_requested() -> void:
 	get_tree().paused = false
 	if GameState.game_mode == GameState.GameMode.ENDLESS:
 		GameState.start_endless_run()
+	else:
+		GameState.save_run()
 	start_stage(1)
 
 
 func _on_return_to_main_menu() -> void:
 	get_tree().paused = false
-	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
+	SceneFade.change_to(get_tree(), MAIN_MENU_SCENE)
 
 
 func _on_player_bomb_slot_changed(slot_index: int) -> void:

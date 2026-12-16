@@ -10,6 +10,8 @@ const MUSIC_FILES: Dictionary = {
 	"endless": "res://assets/audio/music/Bombomb - Endless Stage.ogg",
 	"level_complete": "res://assets/audio/music/Bombomb - Level Complete.mp3",
 	"game_over": "res://assets/audio/music/Bombomb - Game Over.mp3",
+	"intro_wake": "res://assets/intro/intro_wake.ogg",
+	"outro_start": "res://assets/outro/outro_start.ogg",
 }
 ## Per-sound volume that evens out how loud the sources are, so music and
 ## effects sit together. Measured result: looping music -14 LUFS, one-shot
@@ -21,6 +23,8 @@ const MUSIC_VOLUME_DB: Dictionary = {
 	"endless": -7.8,
 	"level_complete": -7.4,
 	"game_over": -7.3,
+	"intro_wake": 0.0,
+	"outro_start": 0.0,
 }
 const CLIP_VOLUME_DB: Dictionary = {
 	"explosion": 1.5,
@@ -45,6 +49,7 @@ var _pool_cursor: int = 0
 var _bgm_player: AudioStreamPlayer = null
 var _jingle_player: AudioStreamPlayer = null
 var _music_track: String = ""
+var _music_fade: Tween = null
 
 
 func _ready() -> void:
@@ -108,6 +113,20 @@ func play_music(track: String) -> void:
 		_start_music()
 
 
+## Fades the current music away; the next play_music() starts at full volume.
+func fade_out_music(duration: float) -> void:
+	_music_track = ""
+	_music_fade = create_tween()
+	_music_fade.tween_property(_bgm_player, "volume_db", -60.0, duration).set_ease(Tween.EASE_IN)
+	_music_fade.tween_callback(_bgm_player.stop)
+
+
+## Silence, for the intro video, which carries its own sound.
+func stop_music() -> void:
+	_bgm_player.stop()
+	_music_track = ""
+
+
 ## Ends the looping music and plays a one-shot track (victory, game over).
 func play_jingle(track: String) -> void:
 	_bgm_player.stop()
@@ -128,6 +147,9 @@ func stop_jingle() -> void:
 
 
 func _start_music() -> void:
+	if _music_fade != null:
+		_music_fade.kill()
+		_music_fade = null
 	_bgm_player.stop()
 	if _music_track.is_empty():
 		return

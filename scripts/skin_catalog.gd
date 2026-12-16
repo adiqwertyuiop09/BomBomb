@@ -201,6 +201,18 @@ static func get_portrait_texture(skin_id: String) -> Texture2D:
 	return recolored
 
 
+## Where the face ends in each waking-up pose (the first is lying down). Scarf
+## and boot colours only apply below it, so they never tint the skin.
+const WAKE_FACE_BOTTOM: Array[int] = [164, 136, 112, 118, 85, 46]
+
+
+## The cutscenes' detailed poses in the skin's colours, with where the face ends in
+## each pose. Hair and trousers are left as is.
+static func get_wake_texture(skin_id: String, source: Texture2D, face_bottoms: Array[int] = WAKE_FACE_BOTTOM) -> Texture2D:
+	var palette: Dictionary = get_skin(skin_id).get("palette", {})
+	return _recolor_texture(source, palette, false, face_bottoms)
+
+
 static func _get_sheet_texture(skin_id: String) -> Texture2D:
 	if _sheet_cache.has(skin_id):
 		return _sheet_cache[skin_id] as Texture2D
@@ -211,7 +223,7 @@ static func _get_sheet_texture(skin_id: String) -> Texture2D:
 	return recolored
 
 
-static func _recolor_texture(source_tex: Texture2D, palette: Dictionary, is_portrait: bool) -> Texture2D:
+static func _recolor_texture(source_tex: Texture2D, palette: Dictionary, is_portrait: bool, face_bottoms: Array[int] = []) -> Texture2D:
 	if source_tex == null or palette.is_empty():
 		return source_tex
 	var src_img: Image = source_tex.get_image()
@@ -241,9 +253,15 @@ static func _recolor_texture(source_tex: Texture2D, palette: Dictionary, is_port
 	var scarf_min_y: int = 20 if is_portrait else 22
 	var gear_min_y: int = 26 if is_portrait else 26
 
+	if not face_bottoms.is_empty():
+		jacket_min_y = 0
+		gear_min_y = height
+
 	for y in range(height):
-		var local_y: int = y if is_portrait else (y % FRAME_SIZE)
+		var local_y: int = y if is_portrait or not face_bottoms.is_empty() else (y % FRAME_SIZE)
 		for x in range(width):
+			if not face_bottoms.is_empty():
+				scarf_min_y = face_bottoms[x * face_bottoms.size() / width]
 			var px: Color = img.get_pixel(x, y)
 			if px.a < 0.05:
 				continue
